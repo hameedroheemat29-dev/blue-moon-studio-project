@@ -141,14 +141,14 @@ $("saveBtn").onclick=()=>{const output=makeCompositeCanvas();if(output)output.to
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
 <script type="module">
 try{
- const {AutoModel,AutoProcessor,RawImage,pipeline}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+ const {AutoModel,AutoProcessor,RawImage,pipeline}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1");
  let highDetailPromise=null,portraitFallbackPromise=null;
- const modelId="onnx-community/BiRefNet_lite-ONNX";
+ const modelId="wonfy/BiRefNet_lite-ONNX-webgpu";
  async function loadHighDetail(onStatus){
   if(!highDetailPromise){
    highDetailPromise=(async()=>{
-    onStatus("Loading BiRefNet Lite high-detail model (about 115 MB on first use)…");
-    const model=await AutoModel.from_pretrained(modelId,{dtype:"fp16",device:"webgpu",progress_callback:p=>{if(p.status==="progress"&&p.total)onStatus("Downloading high-detail portrait model… "+Math.round(p.progress||0)+"%")}});
+    onStatus("Loading BiRefNet Lite high-detail model (about 123 MB on first use)…");
+    const model=await AutoModel.from_pretrained(modelId,{dtype:"fp32",model_file_name:"model_fp16",device:"webgpu",progress_callback:p=>{if(p.status==="progress"&&p.total)onStatus("Downloading high-detail portrait model… "+Math.round(p.progress||0)+"%")}});
     onStatus("Preparing portrait model…");
     const processor=await AutoProcessor.from_pretrained(modelId);
     return {model,processor}

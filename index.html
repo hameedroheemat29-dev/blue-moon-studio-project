@@ -166,9 +166,14 @@ try{
   return portraitFallbackPromise
  }
  window.runPixelPassMatting=async(image,onStatus=()=>{})=>{
-  const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
-  const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0);
-  const raw=RawImage.fromCanvas(canvas);
+  const sourceCanvas=document.createElement("canvas");sourceCanvas.width=image.naturalWidth;sourceCanvas.height=image.naturalHeight;
+  const sourceContext=sourceCanvas.getContext("2d");sourceContext.drawImage(image,0,0);
+  const modelScale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+  const modelCanvas=document.createElement("canvas");modelCanvas.width=Math.max(1,Math.round(image.naturalWidth*modelScale));modelCanvas.height=Math.max(1,Math.round(image.naturalHeight*modelScale));
+  modelCanvas.getContext("2d").drawImage(sourceCanvas,0,0,modelCanvas.width,modelCanvas.height);
+  const raw=RawImage.fromCanvas(modelCanvas);
+  const matteScale=Math.min(1,960/Math.max(image.naturalWidth,image.naturalHeight));
+  const matteWidth=Math.max(1,Math.round(image.naturalWidth*matteScale)),matteHeight=Math.max(1,Math.round(image.naturalHeight*matteScale));
   if(navigator.gpu){
    try{
     const {model,processor}=await loadHighDetail(onStatus);
@@ -176,7 +181,7 @@ try{
     const {pixel_values}=await processor(raw);
     const {output_image}=await model({input_image:pixel_values});
     const rawMask=RawImage.fromTensor(output_image[0].sigmoid().mul(255).to("uint8"));
-    const mask=await rawMask.resize(raw.width,raw.height);
+    const mask=await rawMask.resize(matteWidth,matteHeight);
     return {data:mask.data,width:mask.width,height:mask.height,channels:mask.channels,engine:"BiRefNet Lite"}
    }catch(error){
     console.warn("BiRefNet WebGPU unavailable; switching to portrait matting fallback.",error);
@@ -189,7 +194,9 @@ try{
   if(!cutout||cutout.channels!==4)throw new Error("The portrait-matting model returned an unexpected image.");
   const alpha=new Uint8Array(cutout.width*cutout.height);
   for(let i=0,j=3;i<alpha.length;i++,j+=4)alpha[i]=cutout.data[j];
-  return {data:alpha,width:cutout.width,height:cutout.height,channels:1,engine:"MODNet"}
+  const alphaImage=new RawImage(alpha,cutout.width,cutout.height,1);
+  const resizedAlpha=await alphaImage.resize(matteWidth,matteHeight);
+  return {data:resizedAlpha.data,width:resizedAlpha.width,height:resizedAlpha.height,channels:1,engine:"MODNet"}
  };
  window.dispatchEvent(new Event("pixelpass-matting-ready"));
 }catch(error){

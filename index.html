@@ -179,9 +179,22 @@ $("saveBtn").onclick=()=>{const output=makeCompositeCanvas();if(output)output.to
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
 <script type="module">
 try{
- const {AutoModel,AutoProcessor,RawImage,pipeline}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1");
+ const {AutoModel,AutoProcessor,RawImage,pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1");
+ // Keep the software fallback on single-threaded WebAssembly so it works without WebGPU/SAB.
+ env.backends.onnx.wasm.numThreads=1;
  let highDetailPromise=null,portraitFallbackPromise=null;
  const modelId="wonfy/BiRefNet_lite-ONNX-webgpu";
+ async function findUsableGpuAdapter(){
+  if(!navigator.gpu||typeof navigator.gpu.requestAdapter!=="function")return null;
+  try{
+   let adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
+   if(!adapter)adapter=await navigator.gpu.requestAdapter();
+   return adapter||null;
+  }catch(error){
+   console.info("PixelPass: WebGPU adapter unavailable; CPU fallback will be used.",error);
+   return null;
+  }
+ }
  async function loadHighDetail(onStatus){
   if(!highDetailPromise){
    highDetailPromise=(async()=>{
@@ -198,7 +211,7 @@ try{
   if(!portraitFallbackPromise){
    portraitFallbackPromise=(async()=>{
     onStatus("Loading lightweight portrait-matting fallback…");
-    return await pipeline("background-removal","Xenova/modnet",{dtype:"q8"});
+    return await pipeline("background-removal","Xenova/modnet",{device:"wasm",dtype:"fp32",progress_callback:p=>{if(p.status==="progress"&&p.total)onStatus("Downloading CPU portrait model… "+Math.round(p.progress||0)+"%")}});
    })().catch(error=>{portraitFallbackPromise=null;throw error});
   }
   return portraitFallbackPromise
@@ -212,7 +225,8 @@ try{
   const raw=RawImage.fromCanvas(modelCanvas);
   const matteScale=Math.min(1,960/Math.max(image.naturalWidth,image.naturalHeight));
   const matteWidth=Math.max(1,Math.round(image.naturalWidth*matteScale)),matteHeight=Math.max(1,Math.round(image.naturalHeight*matteScale));
-  if(navigator.gpu){
+  const gpuAdapter=await findUsableGpuAdapter();
+  if(gpuAdapter){
    try{
     const {model,processor}=await loadHighDetail(onStatus);
     onStatus("Analysing the portrait and refining the alpha matte…");
@@ -225,8 +239,9 @@ try{
     console.warn("BiRefNet WebGPU unavailable; switching to portrait matting fallback.",error);
    }
   }
+  onStatus(gpuAdapter?"High-detail GPU processing was unavailable; switching to CPU mode…":"No usable GPU adapter found; switching to CPU mode…");
   const fallback=await loadPortraitFallback(onStatus);
-  onStatus("Separating the person with portrait matting…");
+  onStatus("Separating the person with the CPU portrait-matting model…");
   const result=await fallback(raw);
   const cutout=Array.isArray(result)?result[0]:result;
   if(!cutout||cutout.channels!==4)throw new Error("The portrait-matting model returned an unexpected image.");

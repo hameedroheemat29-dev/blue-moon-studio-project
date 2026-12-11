@@ -91,7 +91,6 @@ function guidedRefineAlpha(sourceImage,rawAlpha){
 }
 function decontaminateSubjectEdges(subjectCanvas,sourceImage,matteCanvas){
  const w=subjectCanvas.width,h=subjectCanvas.height;
- const src=sourceImage.getContext?sourceImage:null;
  const source=document.createElement("canvas");source.width=w;source.height=h;const sc=source.getContext("2d",{willReadFrequently:true});sc.drawImage(sourceImage,0,0,w,h);
  const si=sc.getImageData(0,0,w,h),mi=matteCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h),out=subjectCanvas.getContext("2d",{willReadFrequently:true}),result=out.getImageData(0,0,w,h);
  const pixels=si.data,alpha=mi.data,rgba=result.data;
@@ -115,6 +114,18 @@ function decontaminateSubjectEdges(subjectCanvas,sourceImage,matteCanvas){
  }
  out.putImageData(result,0,0)
 }
+async function waitForPixelPassMatting(){
+ if(window.runPixelPassMatting)return;
+ if(window.pixelPassMattingLoadError)throw new Error("The advanced matting library could not load. Check your connection and refresh the page.");
+ await new Promise((resolve,reject)=>{
+  let finished=false;const done=(error)=>{if(finished)return;finished=true;clearTimeout(timer);window.removeEventListener("pixelpass-matting-ready",ready);error?reject(error):resolve()};
+  const ready=()=>{if(window.runPixelPassMatting)done();else done(new Error("The advanced matting library could not load. Check your connection and refresh the page."))};
+  const timer=setTimeout(()=>done(new Error("The advanced photo engine is taking too long to load. Please refresh and try again.")),30000);
+  window.addEventListener("pixelpass-matting-ready",ready,{once:true});
+  if(window.runPixelPassMatting)done();
+  else if(window.pixelPassMattingLoadError)ready();
+ })
+}
 async function processPhotoToTransparent(){
  if(!photoUrl)return;
  const token=++processingToken;
@@ -128,7 +139,7 @@ async function processPhotoToTransparent(){
    const loaded=new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("The selected photo could not be opened."))});
    img.src=photoUrl;await loaded;
    if(token!==processingToken)return;
-   if(!window.runPixelPassMatting)throw new Error("The advanced matting engine did not load. Refresh the page and try again.");
+   await waitForPixelPassMatting();
    const matte=await window.runPixelPassMatting(img,message=>{if(token===processingToken){$("processingText").textContent=message;$("processingText").classList.add("show")}});
    if(token!==processingToken)return;
    const refined=guidedRefineAlpha(img,matte);

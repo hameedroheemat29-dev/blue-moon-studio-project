@@ -89,6 +89,32 @@ function guidedRefineAlpha(sourceImage,rawAlpha){
  const full=document.createElement("canvas");full.width=sourceImage.naturalWidth;full.height=sourceImage.naturalHeight;const fc=full.getContext("2d");fc.imageSmoothingEnabled=true;fc.imageSmoothingQuality="high";fc.drawImage(out,0,0,full.width,full.height);
  return {canvas:full,foregroundRatio:foreground/n}
 }
+function decontaminateSubjectEdges(subjectCanvas,sourceImage,matteCanvas){
+ const w=subjectCanvas.width,h=subjectCanvas.height;
+ const src=sourceImage.getContext?sourceImage:null;
+ const source=document.createElement("canvas");source.width=w;source.height=h;const sc=source.getContext("2d",{willReadFrequently:true});sc.drawImage(sourceImage,0,0,w,h);
+ const si=sc.getImageData(0,0,w,h),mi=matteCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h),out=subjectCanvas.getContext("2d",{willReadFrequently:true}),result=out.getImageData(0,0,w,h);
+ const pixels=si.data,alpha=mi.data,rgba=result.data;
+ for(let y=3;y<h-3;y++)for(let x=3;x<w-3;x++){
+  const k=(y*w+x)*4,a=alpha[k+3]/255;
+  if(a<.22||a>.94)continue;
+  let br=0,bg=0,bb=0,weightTotal=0;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+   if(!dx&&!dy)continue;const d2=dx*dx+dy*dy;if(d2<2||d2>18)continue;
+   const j=((y+dy)*w+x+dx)*4,na=alpha[j+3]/255;
+   if(na>.035)continue;
+   const wt=(1-na)/(d2+.5);br+=pixels[j]*wt;bg+=pixels[j+1]*wt;bb+=pixels[j+2]*wt;weightTotal+=wt
+  }
+  if(weightTotal<.01)continue;br/=weightTotal;bg/=weightTotal;bb/=weightTotal;
+  const safeA=Math.max(.28,a),base=[pixels[k],pixels[k+1],pixels[k+2]],back=[br,bg,bb];
+  for(let c=0;c<3;c++){
+   const recovered=(base[c]-(1-a)*back[c])/safeA;
+   const delta=Math.max(-24,Math.min(24,recovered-base[c]));
+   rgba[k+c]=Math.max(0,Math.min(255,base[c]+delta*.58))
+  }
+ }
+ out.putImageData(result,0,0)
+}
 async function processPhotoToTransparent(){
  if(!photoUrl)return;
  const token=++processingToken;
@@ -109,6 +135,7 @@ async function processPhotoToTransparent(){
    if(refined.foregroundRatio<.025||refined.foregroundRatio>.92)throw new Error("The subject matte did not pass the quality check. Try a clearer, well-lit photo with the full head and shoulders visible.");
    const width=img.naturalWidth,height=img.naturalHeight,person=document.createElement("canvas");person.width=width;person.height=height;
    const p=person.getContext("2d");p.drawImage(img,0,0,width,height);p.globalCompositeOperation="destination-in";p.drawImage(refined.canvas,0,0);
+   decontaminateSubjectEdges(person,img,refined.canvas);
    const face=await detectPhotoFace(img);if(face)await applyFaceLighting(person,img,face);
    if(token!==processingToken)return;
    const blob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
@@ -118,7 +145,7 @@ async function processPhotoToTransparent(){
    cutoutPreviewUrl=URL.createObjectURL(blob);$("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
    $("continueBtn").disabled=false;$("transparentBtn").disabled=false;
    $("processingText").classList.remove("error");
-   const engine=matte.engine==="BiRefNet Lite"?"High-detail BiRefNet Lite matte with edge-aware refinement.":"Portrait-matting fallback with edge-aware refinement.";
+   const engine=matte.engine==="BiRefNet Lite"?"BiRefNet Lite high-detail matte, guided edge refinement and conservative colour-fringe cleanup.":"Portrait-matting fallback, guided edge refinement and conservative colour-fringe cleanup.";
    $("processingText").textContent=engine+(face?" Face shadow lift was applied gently.":" Face-lighting adjustment was skipped.");
    $("processingText").classList.add("show");
    $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;capturedCanvas=makeCompositeCanvas();

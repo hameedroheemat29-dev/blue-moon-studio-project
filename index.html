@@ -68,8 +68,9 @@ async function processPhotoToTransparent(){
  const task=async()=>{
   if(token!==processingToken)return;
   try{
-   const img=new Image();img.decoding="async";img.src=photoUrl;
-   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("The selected photo could not be opened."))});
+   const img=new Image();img.decoding="async";
+   const imageLoaded=new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("The selected photo could not be opened."))});
+   img.src=photoUrl;await imageLoaded;
    if(token!==processingToken)return;
    if(!window.SelfieSegmentation)throw new Error("The background-removal model did not load. Check your internet connection and retry.");
    if(!segmenter){

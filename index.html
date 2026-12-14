@@ -417,6 +417,7 @@ async function openAccountGate(action) {
  $("authCredentials").hidden=!!signedInUser;
  $("authSwitch").hidden=!!signedInUser;
  ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=!!signedInUser);
+ $("authSubmit").textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");
  const isPrint=action==="print";
  $("authPrintFields").hidden=!isPrint;
  $("authPhone").required=isPrint;
@@ -501,7 +502,7 @@ $("authForm").addEventListener("submit",async event=>{
   if(authMode==="signup"){
    const {data,error}=await pixelpassSupabase.auth.signUp({
     email,password,
-    options:{data:{full_name:$("authName").value.trim()}}
+    options:{data:{full_name:$("authName").value.trim()},emailRedirectTo:"https://pixelpass-continuous.vercel.app"}
    });
    if(error)throw error;
    user=data.user;
@@ -519,7 +520,7 @@ $("authForm").addEventListener("submit",async event=>{
  }catch(error){
   setAuthMessage(error?.message||"We couldn't complete that request. Please try again.",true);
  }finally{
-  button.disabled=false;button.textContent=authMode==="signup"?"Create account":"Sign in";
+  button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");
  }
 });
 pixelpassSupabase.auth.getUser().then(({data})=>{signedInUser=data.user||null}).catch(()=>{});

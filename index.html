@@ -21,7 +21,7 @@
 .auth-location-row .field{flex:1;min-width:0}
 .auth-location-row button{width:auto;min-height:48px;margin:6px 0;padding:10px 12px;font-size:12px}
 
-.top-auth{display:flex;align-items:center;gap:7px;margin-left:auto}
+.top-auth{display:flex;align-items:center;gap:7px;margin-left:auto}.top-auth[hidden]{display:none}
 .top-auth button{border:1px solid #dce2ee;background:#fff;color:#314a7e;border-radius:11px;padding:9px 11px;font-size:11px;font-weight:800;min-height:38px;cursor:pointer;white-space:nowrap}
 .top-auth button.primary{background:#2d477f;color:#fff;border-color:#2d477f}
 .account-dialog{width:min(94vw,520px);max-height:92dvh;overflow:auto;border:0;border-radius:22px;padding:0;color:var(--ink);box-shadow:0 24px 80px #10182745}
@@ -445,7 +445,7 @@ $("saveBtn").onclick=()=>openAccountGate("download");$("readyPrintBtn").onclick=
 const SUPABASE_URL = "https://maeizzzfsqagcrqfveyj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_TvNFbtCJnQ6GkOWnvQ10Jw_goPZaFQW";
 const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],orders:[],cart:[]};
+let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],photoCount:0,orders:[],cart:[]};
 let authMode = "signup";
 let pendingAccountAction = null;
 let signedInUser = null;
@@ -490,11 +490,13 @@ async function savePixelPassProfile(user){
  if(pendingAccountAction==="print"&&(!phone||!location)){
   throw new Error("Please add your phone number and location to continue.");
  }
+ const {data:existing,error:readError}=await pixelpassSupabase.from("profiles").select("full_name,phone,location").eq("id",user.id).maybeSingle();
+ if(readError)throw readError;
  const profile={
   id:user.id,
-  full_name:$("authName").value.trim()||$("fullName").value.trim()||null,
-  phone:phone||null,
-  location:location||null,
+  full_name:$("authName").value.trim()||$("fullName").value.trim()||user.user_metadata?.full_name||existing?.full_name||null,
+  phone:phone||existing?.phone||null,
+  location:location||existing?.location||null,
   updated_at:new Date().toISOString()
  };
  const {error}=await pixelpassSupabase.from("profiles").upsert(profile,{onConflict:"id"});
@@ -534,7 +536,7 @@ function renderAccountTab(tab){
  document.querySelectorAll("[data-account-tab]").forEach(button=>button.classList.toggle("active",button.dataset.accountTab===tab));
  const host=$("accountContent");host.replaceChildren();
  if(tab==="overview"){
-  const photos=accountCache.photos.length,orders=accountCache.orders.length,cart=accountCache.cart.length;
+  const photos=accountCache.photoCount??accountCache.photos.length,orders=accountCache.orders.length,cart=accountCache.cart.length;
   const grid=accountElement("div","account-card");
   grid.appendChild(accountElement("h3","","Your activity"));
   const stats=accountElement("div","");
@@ -565,7 +567,7 @@ function renderAccountTab(tab){
   card.appendChild(form);host.appendChild(card);
  }else if(tab==="photos"){
   const card=accountCard("Photo history","A record of each photo you have successfully prepared. Actual photo files remain on your device.");
-  const count=accountElement("div","account-stat",String(accountCache.photos.length));card.appendChild(count);card.appendChild(accountElement("p","account-muted","Photos prepared with this account"));
+  const count=accountElement("div","account-stat",String(accountCache.photoCount??accountCache.photos.length));card.appendChild(count);card.appendChild(accountElement("p","account-muted","Photos prepared with this account"));
   if(!accountCache.photos.length)card.appendChild(accountElement("div","account-empty","No photo history yet. Your completed photo sessions will appear here."));
   accountCache.photos.forEach(photo=>{
    const row=accountElement("div","account-row");const left=accountElement("div","");
@@ -603,12 +605,12 @@ async function openAccountDashboard(tab="overview"){
  if(!$("accountDialog").open)$("accountDialog").showModal();
  const [profile,photos,orders,cart]=await Promise.all([
   pixelpassSupabase.from("profiles").select("id,full_name,phone,location").eq("id",signedInUser.id).maybeSingle(),
-  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,created_at").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
+  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,created_at",{count:"exact"}).eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
   pixelpassSupabase.from("orders").select("id,order_number,status,total_amount,currency,created_at").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(30),
   pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50)
  ]);
  if(profile.error||photos.error||orders.error||cart.error){$("accountContent").textContent="We couldn't load part of your account. Please refresh and try again.";return}
- accountCache={profile:profile.data||{},photos:photos.data||[],orders:orders.data||[],cart:cart.data||[]};
+ accountCache={profile:profile.data||{},photos:photos.data||[],photoCount:photos.count??(photos.data||[]).length,orders:orders.data||[],cart:cart.data||[]};
  renderAccountTab(tab);
 }
 $("headerSignup").onclick=()=>openAuthFromHeader("signup");

@@ -155,6 +155,42 @@ async function processPhotoToTransparent(){
  };
  photoProcessingQueue=photoProcessingQueue.catch(()=>{}).then(task);await photoProcessingQueue
 }
+
+function makeCompositeCanvas(){
+ if(!cutoutReady||!cutoutCanvas)return null;
+ const width=cutoutCanvas.width,height=cutoutCanvas.height;
+ if(!width||!height)return null;
+ const output=document.createElement("canvas");
+ output.width=width;output.height=height;
+ const context=output.getContext("2d");
+ if(!context)throw new Error("Could not prepare the final passport photo.");
+ context.fillStyle=bg.color;
+ context.fillRect(0,0,width,height);
+ context.drawImage(cutoutCanvas,0,0,width,height);
+ return output
+}
+function applyBackground(){
+ if(!cutoutReady||!cutoutCanvas)return;
+ $("editCanvas").style.background=bg.color;
+ $("finalCanvas").style.background=bg.color;
+ capturedCanvas=makeCompositeCanvas();
+ $("processingText").classList.remove("error");
+ $("processingText").textContent="Transparent cutout ready. Your selected background has been applied.";
+ $("processingText").classList.add("show")
+}
+function downloadBlob(blob,filename){
+ if(!blob){alert("The PNG could not be created. Please try again.");return}
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;link.download=filename;
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500)
+}
+function downloadTransparentPng(){
+ if(!cutoutReady||!cutoutCanvas){alert("Please wait until background removal is complete.");return}
+ cutoutCanvas.toBlob(blob=>downloadBlob(blob,"pixelpass-transparent.png"),"image/png")
+}
+
 function applyBackgroundAfterRetry(){processPhotoToTransparent()}
 renderSwatches();
 $("types").innerHTML=["Passport photo","Visa photo","ID card photo","Custom photo"].map(t=>'<button class="option '+(t===type?"selected":"")+'" data-type="'+t+'"><span class="radio"></span>'+t+'</button>').join("");

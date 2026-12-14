@@ -416,6 +416,7 @@ async function openAccountGate(action) {
  pendingAccountAction=action;
  $("authCredentials").hidden=!!signedInUser;
  $("authSwitch").hidden=!!signedInUser;
+ ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=!!signedInUser);
  const isPrint=action==="print";
  $("authPrintFields").hidden=!isPrint;
  $("authPhone").required=isPrint;

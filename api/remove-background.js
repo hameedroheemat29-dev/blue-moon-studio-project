@@ -1,4 +1,7 @@
 const MAX_BASE64_CHARS = 3_300_000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX = 5;
+const recentRequests = globalThis.__pixelPassRecentRequests || (globalThis.__pixelPassRecentRequests = new Map());
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -14,6 +17,23 @@ module.exports = async function handler(req, res) {
       code: "BACKGROUND_SERVICE_NOT_CONFIGURED",
       error: "Server background removal is not configured yet. An account owner must add LEONARDO_API_KEY in the Vercel project settings."
     });
+  }
+
+  const forwarded = req.headers["x-forwarded-for"];
+  const clientIp = String(Array.isArray(forwarded) ? forwarded[0] : forwarded || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  for (const [ip, bucket] of recentRequests) {
+    if (bucket.resetAt <= now) recentRequests.delete(ip);
+  }
+  const bucket = recentRequests.get(clientIp);
+  if (bucket && bucket.count >= RATE_MAX && bucket.resetAt > now) {
+    res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
+    return res.status(429).json({ error: "Too many photo attempts from this connection. Please wait a few minutes before trying again." });
+  }
+  if (!bucket || bucket.resetAt <= now) {
+    recentRequests.set(clientIp, { count: 1, resetAt: now + RATE_WINDOW_MS });
+  } else {
+    bucket.count += 1;
   }
 
   try {
@@ -111,7 +131,7 @@ module.exports = async function handler(req, res) {
 module.exports.config = {
   api: {
     bodyParser: {
-      sizeLimit: "3mb"
+      sizeLimit: "4mb"
     }
   }
 };

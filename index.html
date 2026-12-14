@@ -119,7 +119,7 @@ async function processPhotoToTransparent(){
    $("processingText").classList.add("show","error")
   }
  };
- segmentationQueue=segmentationQueue.catch(()=>{}).then(task);await segmentationQueue
+ photoProcessingQueue=photoProcessingQueue.catch(()=>{}).then(task);await photoProcessingQueue
 }
 function applyBackgroundAfterRetry(){processPhotoToTransparent()}
 renderSwatches();
@@ -129,4 +129,4 @@ $("continueBtn").onclick=()=>{if(!cutoutReady){alert("Please wait until the tran
 $("previewBtn").onclick=()=>{if(!photoUrl){show("home");return}$("sumType").textContent=type;$("sumBg").textContent=bg.name;$("sumName").textContent=$("fullName").value.trim()||"—";show("preview")};
 $("saveBtn").onclick=()=>{const output=makeCompositeCanvas();if(output)output.toBlob(blob=>downloadBlob(blob,"pixelpass-photo.png"),"image/png");else alert("The photo is not ready yet. Return to the editor and complete background removal first.")};
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
-</body></html>l>
+</body></html>

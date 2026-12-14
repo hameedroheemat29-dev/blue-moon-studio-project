@@ -191,7 +191,7 @@ try{
  const mobileViewport=()=>window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
  const constrainedDevice=()=>{
   const memory=Number(navigator.deviceMemory||0),cores=Number(navigator.hardwareConcurrency||0);
-  return (memory>0&&memory<=4)||(cores>0&&cores<=4)||(mobileViewport()&&(!memory||memory<=4));
+  return mobileViewport()||(memory>0&&memory<=4)||(cores>0&&cores<=4);
  };
  function progressHandler(onStatus,label){
   return p=>{

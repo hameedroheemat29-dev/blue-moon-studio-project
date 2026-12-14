@@ -10,12 +10,12 @@
 <section id="editor" class="screen"><div class="headrow"><button class="back" data-back="home">‹</button><strong>Edit your photo</strong></div><h2>Make it passport-ready</h2><p class="desc">Your photo stays on your device while PixelPass creates a transparent PNG cutout. No paid API or photo upload is required. Choose a background colour or save the transparent cutout.</p><div class="canvas" id="editCanvas"><img id="editImg" alt="Selected portrait"><div class="guide"></div></div><div class="tip">ⓘ Keep your face centred, look straight ahead and use even lighting.</div><h2>Background colour</h2><div class="swatches" id="swatches"></div><div class="processing show" id="processingText" role="status" aria-live="polite">Preparing your transparent PNG…</div><button class="btn alt" id="retryBackgroundBtn" hidden>Try background removal again</button><button class="btn alt" id="transparentBtn" disabled>Download transparent PNG</button><button class="btn" id="continueBtn" disabled>Continue</button><button class="btn alt" id="changePhotoBtn">Choose another photo</button><p class="note">Background removal runs on your device with a lightweight model. Changing background colours reuses the transparent cutout. Check hair, hijab and shoulder edges before using the result.</p></section>
 <section id="details" class="screen"><div class="headrow"><button class="back" data-back="editor">‹</button><strong>Photo details</strong></div><h2>Choose your photo format</h2><p class="desc">Select the type of photo you need.</p><div id="types"></div><h2>Your details <span style="font-size:12px;color:#929bad;font-weight:500">(optional)</span></h2><input class="field" id="fullName" placeholder="Full name"><input class="field" id="phone" placeholder="Phone number" inputmode="tel"><button class="btn" id="previewBtn">Preview my photo</button></section>
 <section id="preview" class="screen"><div class="headrow"><button class="back" data-back="details">‹</button><strong>Photo preview</strong></div><h2>Review your photo</h2><p class="desc">Check your selected photo and details before saving.</p><div class="canvas" id="finalCanvas"><img id="finalImg" alt="Final photo preview"></div><div class="summary"><div class="label">PHOTO TYPE</div><div class="value" id="sumType">Passport photo</div><div class="rule"></div><div class="label">BACKGROUND</div><div class="value" id="sumBg">White</div><div class="rule"></div><div class="label">NAME</div><div class="value" id="sumName">—</div></div><button class="btn" id="saveBtn">Download photo</button><button class="btn alt" data-back="editor">Edit again</button><p class="note">Your edited preview is downloaded with the selected background. Check your destination authority’s photo rules before submitting.</p></section><input type="file" id="fileInput" accept="image/*"><section id="cameraScreen" class="camera-screen" aria-label="Passport photo camera"><div class="camera-top"><button id="closeCamera">Cancel</button><strong>Take your passport photo</strong><button id="flipCamera">↻</button></div><div class="camera-stage"><video id="cameraVideo" autoplay playsinline muted></video><div class="camera-guide"></div><div class="auto-status" id="autoStatus">Checking camera…</div></div><div class="camera-help">Keep your full head, neck and the full width of both shoulders inside the wide guide. Leave a little space above your head.</div><div class="camera-controls"><button class="camera-small" id="cameraGallery" aria-label="Choose from gallery">▧</button><button class="shutter" id="capturePhoto" aria-label="Capture photo"></button><button class="camera-small" id="cameraHelp" aria-label="Camera tips">?</button></div></section><canvas id="captureCanvas" hidden></canvas></main>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script><script>const $=id=>document.getElementById(id);
-let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),faceDetector=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
+<script>const $=id=>document.getElementById(id);
+let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),poseLandmarker=null,poseLandmarkerPromise=null,visionTasksModulePromise=null,visionFilesetPromise=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,autoCheckInFlight=false,autoPoseHistory=[],selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
 const colors=[["White","#FFFFFF"],["Blue","#B8D8F0"],["Grey","#D9DDE3"],["Red","#FF0000"],["Cream","#F2E8D5"]];
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active");window.scrollTo(0,0)}function enableActionReordering(){const wrap=$("actionsWrap");if(!wrap)return;let active=null,startY=0,moved=false;wrap.querySelectorAll(".action").forEach(card=>{const handle=card.querySelector(".drag-handle");if(!handle)return;handle.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;active=card;startY=e.clientY;moved=false;card.classList.add("dragging");handle.setPointerCapture?.(e.pointerId);e.preventDefault()});handle.addEventListener("pointermove",e=>{if(active!==card)return;if(Math.abs(e.clientY-startY)>5)moved=true;if(!moved)return;const siblings=[...wrap.querySelectorAll(".action")].filter(x=>x!==card);const target=siblings.find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2});if(target)wrap.insertBefore(card,target);else wrap.appendChild(card)});const finish=()=>{if(active!==card)return;card.classList.remove("dragging");if(moved){card.dataset.justDragged="true";setTimeout(()=>delete card.dataset.justDragged,350)}active=null};handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish)});wrap.addEventListener("click",e=>{const card=e.target.closest(".action");if(card?.dataset.justDragged==="true"){e.preventDefault();e.stopImmediatePropagation()}},true)}
 
-function stopCamera(){if(autoCheckTimer){clearInterval(autoCheckTimer);autoCheckTimer=null}if(autoCaptureTimer){clearTimeout(autoCaptureTimer);autoCaptureTimer=null}autoStableSince=0;autoBusy=false;if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null} $("cameraVideo").srcObject=null;$("cameraScreen").classList.remove("active")}
+function stopCamera(){if(autoCheckTimer){clearInterval(autoCheckTimer);autoCheckTimer=null}if(autoCaptureTimer){clearTimeout(autoCaptureTimer);autoCaptureTimer=null}autoStableSince=0;autoBusy=false;autoCheckInFlight=false;autoPoseHistory=[];if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}$("cameraVideo").srcObject=null;$("cameraScreen").classList.remove("active")}
 async function openCamera(){if(!navigator.mediaDevices?.getUserMedia){alert("Camera access needs a modern browser and a secure HTTPS connection. You can choose a photo from your gallery instead.");return}try{cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:cameraFacing,width:{ideal:1440},height:{ideal:2560},frameRate:{ideal:30,max:30}}});$("cameraVideo").srcObject=cameraStream;$("cameraVideo").style.transform=cameraFacing==="user"?"scaleX(-1)":"none";$("cameraScreen").classList.add("active");await $("cameraVideo").play();startAutoCapture()}catch(err){alert("Camera could not be opened. Please allow camera access in your browser settings, or choose a photo from your gallery.");stopCamera()}}
 $("cameraBtn").onclick=openCamera;
 $("closeCamera").onclick=()=>stopCamera();
@@ -29,9 +29,118 @@ function loadPhoto(url,blob){if(photoUrl&&photoUrl.startsWith("blob:"))URL.revok
 $("fileInput").onchange=e=>{const file=e.target.files[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Please choose an image file.");return}loadPhoto(URL.createObjectURL(file),file);e.target.value=""};
 function captureNow(){const video=$("cameraVideo");if(!video.videoWidth)return;const c=$("captureCanvas");const targetRatio=2/3;let cropW=Math.min(video.videoWidth,video.videoHeight*targetRatio);let cropH=cropW/targetRatio;if(cropH>video.videoHeight){cropH=video.videoHeight;cropW=cropH*targetRatio}const sx=(video.videoWidth-cropW)/2;const sy=Math.max(0,Math.min(video.videoHeight-cropH,(video.videoHeight-cropH)*.28));c.width=900;c.height=1350;const ctx=c.getContext("2d");if(cameraFacing==="user"){ctx.translate(c.width,0);ctx.scale(-1,1)}ctx.drawImage(video,sx,sy,cropW,cropH,0,0,c.width,c.height);stopCamera();c.toBlob(blob=>{if(!blob)return;loadPhoto(c.toDataURL("image/jpeg",.96),blob)}, "image/jpeg",.96)}
 $("capturePhoto").onclick=()=>{if(!cameraStream)return;captureNow()};
-async function startAutoCapture(){const status=$("autoStatus");autoStableSince=0;autoBusy=false;status.textContent="Align your face and shoulders in the guide…";if(!window.FaceDetection){status.textContent="Auto capture unavailable — use the shutter";return}try{if(!faceDetector){faceDetector=new FaceDetection({locateFile:f=>"https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/"+f});faceDetector.setOptions({model:0,minDetectionConfidence:.7});faceDetector.onResults(handleFaceResults)}if(autoCheckTimer)clearInterval(autoCheckTimer);autoCheckTimer=setInterval(async()=>{if(!cameraStream||autoBusy||!$("cameraVideo").videoWidth)return;try{await faceDetector.send({image:$("cameraVideo")})}catch(e){status.textContent="Hold still and use the shutter if needed"}},250)}catch(e){status.textContent="Auto capture unavailable — use the shutter"}}
-function handleFaceResults(results){if(!cameraStream||autoBusy)return;const status=$("autoStatus");const detections=results.detections||[];if(!detections.length){autoStableSince=0;status.textContent="Move into the guide so your face is visible";return}const d=detections[0],box=d.boundingBox,landmarks=d.landmarks||[];const cx=box.xCenter,cy=box.yCenter,fw=box.width;const eyes=landmarks.length>=2?landmarks.slice(0,2):null;let tilt=0;if(eyes){const dx=eyes[1].x-eyes[0].x,dy=eyes[1].y-eyes[0].y;tilt=Math.abs(Math.atan2(dy,dx)*180/Math.PI)}const centered=Math.abs(cx-.5)<.15&&Math.abs(cy-.37)<.17;const faceSize=fw>.12&&fw<.52;const upright=tilt<10;if(!centered){autoStableSince=0;status.textContent="Centre your face in the guide";return}if(!faceSize){autoStableSince=0;status.textContent="Move slightly closer or farther away";return}if(!upright){autoStableSince=0;status.textContent="Keep your head straight";return}const light=measureFaceLight(box);if(light<62){autoStableSince=0;status.textContent="Face the light — the photo is too dark";return}if(light>218){autoStableSince=0;status.textContent="Reduce the light on your face";return}if(!autoStableSince){autoStableSince=Date.now();status.textContent="Good position and lighting — hold still"}else if(Date.now()-autoStableSince>1400){autoBusy=true;status.textContent="Perfect — capturing automatically…";autoCaptureTimer=setTimeout(()=>{if(cameraStream)captureNow()},650)}}
-function measureFaceLight(box){const video=$("cameraVideo"),c=document.createElement("canvas");c.width=24;c.height=24;const x=c.getContext("2d",{willReadFrequently:true});const w=Math.max(1,box.width*video.videoWidth*.7),h=Math.max(1,box.height*video.videoHeight*.7),left=Math.max(0,Math.min(video.videoWidth-w,box.xCenter*video.videoWidth-w/2)),top=Math.max(0,Math.min(video.videoHeight-h,box.yCenter*video.videoHeight-h/2));x.drawImage(video,left,top,w,h,0,0,24,24);const p=x.getImageData(0,0,24,24).data;let total=0;for(let i=0;i<p.length;i+=4)total+=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];return total/(p.length/4)}
+async function startAutoCapture(){
+ const status=$("autoStatus"),streamAtStart=cameraStream;
+ autoStableSince=0;autoBusy=false;autoCheckInFlight=false;autoPoseHistory=[];
+ status.textContent="Loading automatic face and shoulder check…";
+ try{
+  const detector=await getPoseLandmarker(message=>{if(cameraStream===streamAtStart)status.textContent=message});
+  if(!cameraStream||cameraStream!==streamAtStart)return;
+  if(autoCheckTimer)clearInterval(autoCheckTimer);
+  status.textContent="Centre your face and bring both shoulders into the guide…";
+  autoCheckTimer=setInterval(()=>{
+   const video=$("cameraVideo");
+   if(!cameraStream||cameraStream!==streamAtStart||autoBusy||autoCheckInFlight||!video.videoWidth||video.readyState<2)return;
+   autoCheckInFlight=true;
+   try{
+    const result=detector.detectForVideo(video,performance.now());
+    handlePoseResults(result)
+   }catch(error){
+    resetAutoReadiness("Hold still and adjust your position. Use the shutter if needed.");
+   }finally{autoCheckInFlight=false}
+  },350)
+ }catch(error){
+  if(cameraStream===streamAtStart)status.textContent="Auto capture unavailable — use the shutter";
+ }
+}
+function resetAutoReadiness(message){
+ autoStableSince=0;autoPoseHistory=[];
+ if(autoCaptureTimer){clearTimeout(autoCaptureTimer);autoCaptureTimer=null}
+ if(!$("cameraScreen").classList.contains("active"))return;
+ $("autoStatus").textContent=message
+}
+function visiblePosePoint(point,minimum=.48){
+ if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return false;
+ return (point.visibility===undefined||point.visibility>=minimum)&&(point.presence===undefined||point.presence>=minimum)
+}
+function handlePoseResults(results){
+ if(!cameraStream||autoBusy)return;
+ const status=$("autoStatus"),pose=results.landmarks?.[0];
+ if(!pose||pose.length<13){resetAutoReadiness("Move into the guide so your face and shoulders are visible");return}
+ const nose=pose[0],leftEye=pose[2],rightEye=pose[5],leftEar=pose[7],rightEar=pose[8],leftShoulder=pose[11],rightShoulder=pose[12];
+ if(!visiblePosePoint(nose,.42)||!visiblePosePoint(leftEye,.38)||!visiblePosePoint(rightEye,.38)){
+  resetAutoReadiness("Look directly at the camera so your face is clear");return
+ }
+ if(!visiblePosePoint(leftShoulder)||!visiblePosePoint(rightShoulder)){
+  resetAutoReadiness("Move back slightly until both shoulders are visible");return
+ }
+ const eyeWidth=Math.abs(rightEye.x-leftEye.x);
+ if(eyeWidth<.035){resetAutoReadiness("Face the camera directly");return}
+ const faceX=(leftEye.x+rightEye.x)/2;
+ const eyeY=(leftEye.y+rightEye.y)/2;
+ const faceY=eyeY*.72+nose.y*.28;
+ const earSpan=visiblePosePoint(leftEar,.38)&&visiblePosePoint(rightEar,.38)?Math.abs(rightEar.x-leftEar.x):0;
+ const faceWidth=Math.max(earSpan,eyeWidth*2.3);
+ const eyeTilt=Math.abs(leftEye.y-rightEye.y)/Math.max(.001,eyeWidth);
+ const noseAlignment=Math.abs(nose.x-faceX);
+ if(Math.abs(faceX-.5)>.14||Math.abs(faceY-.37)>.18){
+  resetAutoReadiness("Centre your face in the guide");return
+ }
+ if(faceWidth<.12){resetAutoReadiness("Move a little closer so your face is clear");return}
+ if(faceWidth>.48){resetAutoReadiness("Move slightly farther from the camera");return}
+ if(eyeTilt>.16||noseAlignment>Math.max(.045,eyeWidth*.58)){
+  resetAutoReadiness("Keep your head straight and face the camera");return
+ }
+ const shoulderWidth=Math.abs(rightShoulder.x-leftShoulder.x);
+ const shoulderX=(leftShoulder.x+rightShoulder.x)/2;
+ const shoulderY=(leftShoulder.y+rightShoulder.y)/2;
+ const shoulderTilt=Math.abs(leftShoulder.y-rightShoulder.y);
+ if(Math.min(leftShoulder.x,rightShoulder.x)<.055||Math.max(leftShoulder.x,rightShoulder.x)>.945||
+    Math.min(leftShoulder.y,rightShoulder.y)<.50||Math.max(leftShoulder.y,rightShoulder.y)>.97){
+  resetAutoReadiness("Keep the full width of both shoulders inside the guide");return
+ }
+ if(shoulderWidth<.22){resetAutoReadiness("Move back slightly so both shoulders are clearly visible");return}
+ if(shoulderWidth>.82){resetAutoReadiness("Move slightly farther back");return}
+ if(shoulderTilt>Math.max(.05,shoulderWidth*.095)){
+  resetAutoReadiness("Level your shoulders — keep them at the same height");return
+ }
+ if(Math.abs(shoulderX-.5)>.13||Math.abs(shoulderX-faceX)>.13||shoulderY-faceY<.15||shoulderY-faceY>.49){
+  resetAutoReadiness("Sit or stand upright with your shoulders centred below your face");return
+ }
+ const light=measureFaceLight(faceX,faceY,eyeWidth);
+ if(light<62){resetAutoReadiness("Face a soft light — your face is too dark");return}
+ if(light>218){resetAutoReadiness("Reduce strong light on your face");return}
+ const sample={faceX,faceY,shoulderX,shoulderY,shoulderWidth,faceWidth};
+ autoPoseHistory.push(sample);
+ if(autoPoseHistory.length>6)autoPoseHistory.shift();
+ if(!autoStableSince)autoStableSince=Date.now();
+ status.textContent="Good face position, shoulders and lighting — hold still";
+ if(autoPoseHistory.length<5)return;
+ const range=key=>Math.max(...autoPoseHistory.map(item=>item[key]))-Math.min(...autoPoseHistory.map(item=>item[key]));
+ const steady=range("faceX")<.027&&range("faceY")<.03&&range("shoulderX")<.035&&range("shoulderY")<.04&&range("shoulderWidth")<.045;
+ if(!steady){
+  autoPoseHistory=[sample];autoStableSince=Date.now();
+  status.textContent="Hold still — keep your head and shoulders steady";return
+ }
+ if(Date.now()-autoStableSince>=1700&&!autoCaptureTimer){
+  autoBusy=true;status.textContent="Great — capturing your passport photo…";
+  autoCaptureTimer=setTimeout(()=>{if(cameraStream)captureNow()},450)
+ }
+}
+function measureFaceLight(faceX,faceY,eyeWidth){
+ const video=$("cameraVideo"),canvas=document.createElement("canvas");
+ canvas.width=28;canvas.height=28;
+ const context=canvas.getContext("2d",{willReadFrequently:true});
+ const sampleWidth=Math.max(.12,eyeWidth*2.5)*video.videoWidth;
+ const sampleHeight=Math.max(.14,eyeWidth*3)*video.videoHeight;
+ const left=Math.max(0,Math.min(video.videoWidth-sampleWidth,faceX*video.videoWidth-sampleWidth/2));
+ const top=Math.max(0,Math.min(video.videoHeight-sampleHeight,faceY*video.videoHeight-sampleHeight/2));
+ context.drawImage(video,left,top,sampleWidth,sampleHeight,0,0,28,28);
+ const pixels=context.getImageData(0,0,28,28).data;
+ let total=0;
+ for(let i=0;i<pixels.length;i+=4)total+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+ return total/(pixels.length/4)
+}
 document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show(b.dataset.back));
 function renderSwatches(){$("swatches").innerHTML="";colors.forEach(([name,color])=>{const b=document.createElement("button");b.className="swatch"+(bg.name===name?" selected":"");b.innerHTML='<i style="background:'+color+'"></i>'+name;b.onclick=()=>{bg={name,color};$("editCanvas").style.background=color;$("finalCanvas").style.background=color;renderSwatches();applyBackground()};$("swatches").appendChild(b)})}
 
@@ -66,14 +175,53 @@ function guidedRefineAlpha(sourceImage,rawAlpha){
  const full=document.createElement("canvas");full.width=sourceWidth;full.height=sourceHeight;const fc=full.getContext("2d");fc.imageSmoothingEnabled=true;fc.imageSmoothingQuality="high";fc.drawImage(out,0,0,sourceWidth,sourceHeight);
  return {canvas:full,foregroundRatio:foreground/n}
 }
+async function getVisionRuntime(){
+ if(!visionTasksModulePromise){
+  visionTasksModulePromise=import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/+esm").catch(error=>{visionTasksModulePromise=null;throw error})
+ }
+ return visionTasksModulePromise
+}
+async function getVisionFileset(){
+ if(!visionFilesetPromise){
+  visionFilesetPromise=(async()=>{
+   const {FilesetResolver}=await getVisionRuntime();
+   return FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm")
+  })().catch(error=>{visionFilesetPromise=null;throw error})
+ }
+ return visionFilesetPromise
+}
+async function getPoseLandmarker(onStatus){
+ if(poseLandmarker)return poseLandmarker;
+ if(!poseLandmarkerPromise){
+  poseLandmarkerPromise=(async()=>{
+   onStatus?.("Loading lightweight on-device posture model…");
+   const {PoseLandmarker}=await getVisionRuntime();
+   const vision=await getVisionFileset();
+   const detector=await PoseLandmarker.createFromOptions(vision,{
+    baseOptions:{
+     modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",
+     delegate:"CPU"
+    },
+    runningMode:"VIDEO",
+    numPoses:1,
+    minPoseDetectionConfidence:.55,
+    minPosePresenceConfidence:.55,
+    minTrackingConfidence:.55
+   });
+   poseLandmarker=detector;
+   return detector
+  })().catch(error=>{poseLandmarkerPromise=null;throw error})
+ }
+ return poseLandmarkerPromise
+}
 async function getSelfieImageSegmenter(onStatus){
  if(selfieImageSegmenter)return selfieImageSegmenter;
  if(!selfieImageSegmenterPromise){
   selfieImageSegmenterPromise=(async()=>{
    onStatus("Loading lightweight MediaPipe model (about 250 KB)…");
-   const {FilesetResolver,ImageSegmenter}=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/+esm");
+   const {ImageSegmenter}=await getVisionRuntime();
    onStatus("Preparing on-device image segmentation…");
-   const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm");
+   const vision=await getVisionFileset();
    const modelResponse=await fetch("https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square/resolve/main/selfie_segmenter.tflite",{cache:"force-cache"});
    if(!modelResponse.ok)throw new Error("The lightweight segmentation model could not be downloaded. Check your internet connection and retry.");
    const modelBuffer=new Uint8Array(await modelResponse.arrayBuffer());

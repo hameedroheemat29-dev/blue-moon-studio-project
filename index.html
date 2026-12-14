@@ -7,11 +7,11 @@
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
 <button class="action" id="galleryBtn"><span class="ico">🖼️</span><span class="copy"><strong>Choose from gallery</strong><small>Upload a photo already on your device</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
 <button class="action" id="studioBtn"><span class="ico">📍</span><span class="copy"><strong>Find a photo studio</strong><small>Studio discovery will be added later</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button></div><div class="footer">Simple photos. Confident applications.</div></section>
-<section id="editor" class="screen"><div class="headrow"><button class="back" data-back="home">‹</button><strong>Edit your photo</strong></div><h2>Make it passport-ready</h2><p class="desc">Every new photo is first separated from its background and converted into a transparent PNG. Choose a background colour for your passport photo, or save the transparent cutout to use on another background.</p><div class="canvas" id="editCanvas"><img id="editImg" alt="Selected portrait"><div class="guide"></div></div><div class="tip">ⓘ Keep your face centred, look straight ahead and use even lighting.</div><h2>Background colour</h2><div class="swatches" id="swatches"></div><div class="processing show" id="processingText" role="status" aria-live="polite">Preparing your transparent PNG…</div><button class="btn alt" id="retryBackgroundBtn" hidden>Try background removal again</button><button class="btn alt" id="transparentBtn" disabled>Download transparent PNG</button><button class="btn" id="continueBtn" disabled>Continue</button><button class="btn alt" id="changePhotoBtn">Choose another photo</button><p class="note">The transparent cutout is created once and reused when you change the background. Download the transparent PNG to place the subject over another colour or design. Automatic edge quality depends on the photo, lighting, clothing contrast and segmentation model; check hair, hijab and shoulder edges before using the result.</p></section>
+<section id="editor" class="screen"><div class="headrow"><button class="back" data-back="home">‹</button><strong>Edit your photo</strong></div><h2>Make it passport-ready</h2><p class="desc">Every photo is sent to secure server-side background removal and returned as a transparent PNG. Choose a background colour or save the transparent cutout.</p><div class="canvas" id="editCanvas"><img id="editImg" alt="Selected portrait"><div class="guide"></div></div><div class="tip">ⓘ Keep your face centred, look straight ahead and use even lighting.</div><h2>Background colour</h2><div class="swatches" id="swatches"></div><div class="processing show" id="processingText" role="status" aria-live="polite">Preparing your transparent PNG…</div><button class="btn alt" id="retryBackgroundBtn" hidden>Try background removal again</button><button class="btn alt" id="transparentBtn" disabled>Download transparent PNG</button><button class="btn" id="continueBtn" disabled>Continue</button><button class="btn alt" id="changePhotoBtn">Choose another photo</button><p class="note">The photo is compressed before server processing. The provider is asked to process it ephemerally, without saving it to a permanent image library. Check the cutout around hair, hijab and shoulders before using it.</p></section>
 <section id="details" class="screen"><div class="headrow"><button class="back" data-back="editor">‹</button><strong>Photo details</strong></div><h2>Choose your photo format</h2><p class="desc">Select the type of photo you need.</p><div id="types"></div><h2>Your details <span style="font-size:12px;color:#929bad;font-weight:500">(optional)</span></h2><input class="field" id="fullName" placeholder="Full name"><input class="field" id="phone" placeholder="Phone number" inputmode="tel"><button class="btn" id="previewBtn">Preview my photo</button></section>
 <section id="preview" class="screen"><div class="headrow"><button class="back" data-back="details">‹</button><strong>Photo preview</strong></div><h2>Review your photo</h2><p class="desc">Check your selected photo and details before saving.</p><div class="canvas" id="finalCanvas"><img id="finalImg" alt="Final photo preview"></div><div class="summary"><div class="label">PHOTO TYPE</div><div class="value" id="sumType">Passport photo</div><div class="rule"></div><div class="label">BACKGROUND</div><div class="value" id="sumBg">White</div><div class="rule"></div><div class="label">NAME</div><div class="value" id="sumName">—</div></div><button class="btn" id="saveBtn">Download photo</button><button class="btn alt" data-back="editor">Edit again</button><p class="note">Your edited preview is downloaded with the selected background. Check your destination authority’s photo rules before submitting.</p></section><input type="file" id="fileInput" accept="image/*"><section id="cameraScreen" class="camera-screen" aria-label="Passport photo camera"><div class="camera-top"><button id="closeCamera">Cancel</button><strong>Take your passport photo</strong><button id="flipCamera">↻</button></div><div class="camera-stage"><video id="cameraVideo" autoplay playsinline muted></video><div class="camera-guide"></div><div class="auto-status" id="autoStatus">Checking camera…</div></div><div class="camera-help">Keep your full head, neck and the full width of both shoulders inside the wide guide. Leave a little space above your head.</div><div class="camera-controls"><button class="camera-small" id="cameraGallery" aria-label="Choose from gallery">▧</button><button class="shutter" id="capturePhoto" aria-label="Capture photo"></button><button class="camera-small" id="cameraHelp" aria-label="Camera tips">?</button></div></section><canvas id="captureCanvas" hidden></canvas></main>
-<script src='https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js' crossorigin='anonymous'></script><script>const $=id=>document.getElementById(id);
-let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,segmentationQueue=Promise.resolve(),faceDetector=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false;
+<script>const $=id=>document.getElementById(id);
+let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),faceDetector=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false;
 const colors=[["White","#FFFFFF"],["Blue","#B8D8F0"],["Grey","#D9DDE3"],["Red","#FF0000"],["Cream","#F2E8D5"]];
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active");window.scrollTo(0,0)}function enableActionReordering(){const wrap=$("actionsWrap");if(!wrap)return;let active=null,startY=0,moved=false;wrap.querySelectorAll(".action").forEach(card=>{const handle=card.querySelector(".drag-handle");if(!handle)return;handle.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;active=card;startY=e.clientY;moved=false;card.classList.add("dragging");handle.setPointerCapture?.(e.pointerId);e.preventDefault()});handle.addEventListener("pointermove",e=>{if(active!==card)return;if(Math.abs(e.clientY-startY)>5)moved=true;if(!moved)return;const siblings=[...wrap.querySelectorAll(".action")].filter(x=>x!==card);const target=siblings.find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2});if(target)wrap.insertBefore(card,target);else wrap.appendChild(card)});const finish=()=>{if(active!==card)return;card.classList.remove("dragging");if(moved){card.dataset.justDragged="true";setTimeout(()=>delete card.dataset.justDragged,350)}active=null};handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish)});wrap.addEventListener("click",e=>{const card=e.target.closest(".action");if(card?.dataset.justDragged==="true"){e.preventDefault();e.stopImmediatePropagation()}},true)}
 
@@ -34,148 +34,89 @@ function handleFaceResults(results){if(!cameraStream||autoBusy)return;const stat
 function measureFaceLight(box){const video=$("cameraVideo"),c=document.createElement("canvas");c.width=24;c.height=24;const x=c.getContext("2d",{willReadFrequently:true});const w=Math.max(1,box.width*video.videoWidth*.7),h=Math.max(1,box.height*video.videoHeight*.7),left=Math.max(0,Math.min(video.videoWidth-w,box.xCenter*video.videoWidth-w/2)),top=Math.max(0,Math.min(video.videoHeight-h,box.yCenter*video.videoHeight-h/2));x.drawImage(video,left,top,w,h,0,0,24,24);const p=x.getImageData(0,0,24,24).data;let total=0;for(let i=0;i<p.length;i+=4)total+=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];return total/(p.length/4)}
 document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show(b.dataset.back));
 function renderSwatches(){$("swatches").innerHTML="";colors.forEach(([name,color])=>{const b=document.createElement("button");b.className="swatch"+(bg.name===name?" selected":"");b.innerHTML='<i style="background:'+color+'"></i>'+name;b.onclick=()=>{bg={name,color};$("editCanvas").style.background=color;$("finalCanvas").style.background=color;renderSwatches();applyBackground()};$("swatches").appendChild(b)})}
-async function applyFaceLighting(canvas,img,box){if(!box)return;const x=canvas.getContext("2d",{willReadFrequently:true}),w=canvas.width,h=canvas.height;const left=Math.max(0,Math.floor((box.xCenter-box.width*.39)*w)),top=Math.max(0,Math.floor((box.yCenter-box.height*.39)*h)),right=Math.min(w,Math.ceil((box.xCenter+box.width*.39)*w)),bottom=Math.min(h,Math.ceil((box.yCenter+box.height*.39)*h));if(right<=left||bottom<=top)return;const data=x.getImageData(left,top,right-left,bottom-top),cx=(right-left)/2,cy=(bottom-top)/2,rx=Math.max(1,(right-left)*.5),ry=Math.max(1,(bottom-top)*.5);for(let yy=0;yy<data.height;yy++){for(let xx=0;xx<data.width;xx++){const nx=(xx-cx)/rx,ny=(yy-cy)/ry,d=Math.sqrt(nx*nx+ny*ny);if(d>=1)continue;const feather=Math.max(0,Math.min(1,(1-d)/.22)),i=(yy*data.width+xx)*4,r=data.data[i],g=data.data[i+1],b=data.data[i+2],l=.2126*r+.7152*g+.0722*b;const lift=Math.min(.10,Math.max(0,(150-l)/150)*.10)*feather;if(lift<=0)continue;const gain=1+lift;data.data[i]=Math.min(255,r*gain);data.data[i+1]=Math.min(255,g*gain);data.data[i+2]=Math.min(255,b*gain)}}x.putImageData(data,left,top)}
-async function detectPhotoFace(img){if(!window.FaceDetection)return null;return new Promise(resolve=>{let detector;let done=false;const finish=result=>{if(done)return;done=true;try{detector?.close?.()}catch(e){}resolve(result)};try{detector=new FaceDetection({locateFile:f=>"https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/"+f});detector.setOptions({model:0,minDetectionConfidence:.65});detector.onResults(r=>finish(r.detections?.[0]?.boundingBox||null));detector.send({image:img}).catch(()=>finish(null));setTimeout(()=>finish(null),5000)}catch(e){finish(null)}})}
-
-function makeCompositeCanvas(){
- if(!cutoutCanvas||!cutoutReady)return null;
- const out=document.createElement("canvas");out.width=cutoutCanvas.width;out.height=cutoutCanvas.height;
- const ctx=out.getContext("2d");ctx.fillStyle=bg.color;ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(cutoutCanvas,0,0);return out
-}
-function applyBackground(){
- if(!cutoutReady||!cutoutCanvas)return;
- $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;
- if(cutoutPreviewUrl){$("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl}
- capturedCanvas=makeCompositeCanvas();
- $("processingText").classList.remove("error");
- $("processingText").textContent="Transparent cutout ready. Choose a background or download the transparent PNG.";
- $("processingText").classList.add("show")
-}
-function downloadBlob(blob,filename){
- if(!blob){alert("The PNG could not be created. Please try again.");return}
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)
-}
-function downloadTransparentPng(){
- if(!cutoutReady||!cutoutCanvas)return;
- cutoutCanvas.toBlob(blob=>downloadBlob(blob,"pixelpass-transparent.png"),"image/png")
-}
-
-function boxMean(values,width,height,radius){
- const stride=width+1,integral=new Float32Array((width+1)*(height+1));
- for(let y=1;y<=height;y++){let row=0;for(let x=1;x<=width;x++){row+=values[(y-1)*width+x-1];integral[y*stride+x]=integral[(y-1)*stride+x]+row}}
- const out=new Float32Array(width*height);
- for(let y=0;y<height;y++){const y0=Math.max(0,y-radius),y1=Math.min(height-1,y+radius);for(let x=0;x<width;x++){const x0=Math.max(0,x-radius),x1=Math.min(width-1,x+radius),a=integral[y0*stride+x0],b=integral[y0*stride+x1+1],c=integral[(y1+1)*stride+x0],d=integral[(y1+1)*stride+x1+1];out[y*width+x]=(d-b-c+a)/((x1-x0+1)*(y1-y0+1))}}
- return out
-}
-function guidedRefineAlpha(sourceImage,rawAlpha){
- const mobile=window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);const maxSide=mobile?512:960,sourceWidth=sourceImage.naturalWidth||sourceImage.width,sourceHeight=sourceImage.naturalHeight||sourceImage.height,scale=Math.min(1,maxSide/Math.max(sourceWidth,sourceHeight));
- const w=Math.max(1,Math.round(sourceImage.naturalWidth*scale)),h=Math.max(1,Math.round(sourceImage.naturalHeight*scale));
- const guide=document.createElement("canvas");guide.width=w;guide.height=h;const gc=guide.getContext("2d",{willReadFrequently:true});gc.drawImage(sourceImage,0,0,w,h);
- const alphaSource=document.createElement("canvas");alphaSource.width=rawAlpha.width;alphaSource.height=rawAlpha.height;
- const ac=alphaSource.getContext("2d");const rgba=ac.createImageData(rawAlpha.width,rawAlpha.height);
- for(let i=0,j=0;i<rawAlpha.data.length;i+=rawAlpha.channels,j+=4){const v=rawAlpha.data[i];rgba.data[j]=v;rgba.data[j+1]=v;rgba.data[j+2]=v;rgba.data[j+3]=255}
- ac.putImageData(rgba,0,0);
- const alphaSmall=document.createElement("canvas");alphaSmall.width=w;alphaSmall.height=h;const asc=alphaSmall.getContext("2d",{willReadFrequently:true});asc.imageSmoothingEnabled=true;asc.imageSmoothingQuality="high";asc.drawImage(alphaSource,0,0,w,h);
- const ip=gc.getImageData(0,0,w,h).data,ap=asc.getImageData(0,0,w,h).data,n=w*h,I=new Float32Array(n),P=new Float32Array(n);
- for(let k=0;k<n;k++){const j=k*4;I[k]=(0.299*ip[j]+0.587*ip[j+1]+0.114*ip[j+2])/255;P[k]=ap[j]/255}
- const radius=5,meanI=boxMean(I,w,h,radius),meanP=boxMean(P,w,h,radius),I2=new Float32Array(n),IP=new Float32Array(n);
- for(let k=0;k<n;k++){I2[k]=I[k]*I[k];IP[k]=I[k]*P[k]}
- const meanI2=boxMean(I2,w,h,radius),meanIP=boxMean(IP,w,h,radius),A=new Float32Array(n),B=new Float32Array(n);
- for(let k=0;k<n;k++){const variance=Math.max(0,meanI2[k]-meanI[k]*meanI[k]),covariance=meanIP[k]-meanI[k]*meanP[k];A[k]=covariance/(variance+0.0015);B[k]=meanP[k]-A[k]*meanI[k]}
- const meanA=boxMean(A,w,h,radius),meanB=boxMean(B,w,h,radius);
- const out=document.createElement("canvas");out.width=w;out.height=h;const ox=out.getContext("2d"),od=ox.createImageData(w,h);let foreground=0;
- for(let k=0;k<n;k++){const original=P[k],filtered=Math.max(0,Math.min(1,meanA[k]*I[k]+meanB[k]));const edgeWeight=Math.max(0,Math.min(1,(original-0.015)/0.12))*Math.max(0,Math.min(1,(0.985-original)/0.12));const refined=Math.max(0,Math.min(1,original+(filtered-original)*edgeWeight*0.72));if(refined>.5)foreground++;const j=k*4;od.data[j]=255;od.data[j+1]=255;od.data[j+2]=255;od.data[j+3]=Math.round(refined*255)}
- ox.putImageData(od,0,0);
- const full=document.createElement("canvas");full.width=sourceWidth;full.height=sourceHeight;const fc=full.getContext("2d");fc.imageSmoothingEnabled=true;fc.imageSmoothingQuality="high";fc.drawImage(out,0,0,full.width,full.height);
- return {canvas:full,foregroundRatio:foreground/n}
-}
-function decontaminateSubjectEdges(subjectCanvas,sourceImage,matteCanvas){
- const w=subjectCanvas.width,h=subjectCanvas.height;
- const source=document.createElement("canvas");source.width=w;source.height=h;const sc=source.getContext("2d",{willReadFrequently:true});sc.drawImage(sourceImage,0,0,w,h);
- const si=sc.getImageData(0,0,w,h),mi=matteCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h),out=subjectCanvas.getContext("2d",{willReadFrequently:true}),result=out.getImageData(0,0,w,h);
- const pixels=si.data,alpha=mi.data,rgba=result.data;
- for(let y=3;y<h-3;y++)for(let x=3;x<w-3;x++){
-  const k=(y*w+x)*4,a=alpha[k+3]/255;
-  if(a<.22||a>.94)continue;
-  let br=0,bg=0,bb=0,weightTotal=0;
-  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
-   if(!dx&&!dy)continue;const d2=dx*dx+dy*dy;if(d2<2||d2>18)continue;
-   const j=((y+dy)*w+x+dx)*4,na=alpha[j+3]/255;
-   if(na>.035)continue;
-   const wt=(1-na)/(d2+.5);br+=pixels[j]*wt;bg+=pixels[j+1]*wt;bb+=pixels[j+2]*wt;weightTotal+=wt
-  }
-  if(weightTotal<.01)continue;br/=weightTotal;bg/=weightTotal;bb/=weightTotal;
-  const safeA=Math.max(.28,a),base=[pixels[k],pixels[k+1],pixels[k+2]],back=[br,bg,bb];
-  for(let c=0;c<3;c++){
-   const recovered=(base[c]-(1-a)*back[c])/safeA;
-   const delta=Math.max(-24,Math.min(24,recovered-base[c]));
-   rgba[k+c]=Math.max(0,Math.min(255,base[c]+delta*.58))
-  }
- }
- out.putImageData(result,0,0)
-}
-async function waitForPixelPassMatting(){
- if(window.runPixelPassMatting)return;
- if(window.pixelPassMattingLoadError)throw new Error("The advanced matting library could not load. Check your connection and refresh the page.");
- await new Promise((resolve,reject)=>{
-  let finished=false;const done=(error)=>{if(finished)return;finished=true;clearTimeout(timer);window.removeEventListener("pixelpass-matting-ready",ready);error?reject(error):resolve()};
-  const ready=()=>{if(window.runPixelPassMatting)done();else done(new Error("The advanced matting library could not load. Check your connection and refresh the page."))};
-  const timer=setTimeout(()=>done(new Error("The advanced photo engine is taking too long to load. Please refresh and try again.")),30000);
-  window.addEventListener("pixelpass-matting-ready",ready,{once:true});
-  if(window.runPixelPassMatting)done();
-  else if(window.pixelPassMattingLoadError)ready();
+function blobToBase64(blob){
+ return await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>{const result=String(reader.result||"");const comma=result.indexOf(",");if(comma<0)reject(new Error("Could not prepare the photo for upload."));else resolve(result.slice(comma+1))};
+  reader.onerror=()=>reject(new Error("Could not prepare the photo for upload."));
+  reader.readAsDataURL(blob)
  })
+}
+async function createCompactPhotoPayload(img){
+ const maxSide=1800,scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+ const width=Math.max(1,Math.round(img.naturalWidth*scale)),height=Math.max(1,Math.round(img.naturalHeight*scale));
+ const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw new Error("Your browser could not prepare this photo.");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);ctx.drawImage(img,0,0,width,height);
+ let blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.86));
+ if(!blob)throw new Error("Could not compress the photo. Please choose another image.");
+ if(blob.size>2_000_000){
+  const shrink=Math.sqrt(1_850_000/blob.size),nextWidth=Math.max(1,Math.round(width*shrink)),nextHeight=Math.max(1,Math.round(height*shrink));
+  canvas.width=nextWidth;canvas.height=nextHeight;const retry=canvas.getContext("2d",{alpha:false});
+  retry.fillStyle="#fff";retry.fillRect(0,0,nextWidth,nextHeight);retry.drawImage(img,0,0,nextWidth,nextHeight);
+  blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.82));
+ }
+ if(!blob||blob.size>2_500_000)throw new Error("This photo is too large to send safely. Choose a smaller image.");
+ return {imageBase64:await blobToBase64(blob),mimeType:"image/jpeg"}
 }
 async function processPhotoToTransparent(){
  if(!photoUrl)return;
  const token=++processingToken;
  cutoutReady=false;cutoutCanvas=null;capturedCanvas=null;
  $("continueBtn").disabled=true;$("transparentBtn").disabled=true;$("retryBackgroundBtn").hidden=true;
- $("processingText").classList.remove("error");$("processingText").textContent="Loading advanced portrait matting…";$("processingText").classList.add("show");
+ $("processingText").classList.remove("error");
+ $("processingText").textContent="Preparing secure server-side background removal…";
+ $("processingText").classList.add("show");
  const task=async()=>{
   if(token!==processingToken)return;
-  let originalImage=null,processingImage=null;
   try{
-   const img=new Image();originalImage=img;img.decoding="async";
+   const img=new Image();img.decoding="async";
    const loaded=new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("The selected photo could not be opened."))});
    img.src=photoUrl;await loaded;
    if(token!==processingToken)return;
-   const mobile=window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-   processingImage=img;
-   if(mobile&&typeof createImageBitmap==="function"){
-    const maxPhotoSide=1440,scale=Math.min(1,maxPhotoSide/Math.max(img.naturalWidth,img.naturalHeight));
-    if(scale<1){$("processingText").textContent="Preparing a phone-friendly working copy…";const bitmap=await createImageBitmap(img,{resizeWidth:Math.max(1,Math.round(img.naturalWidth*scale)),resizeHeight:Math.max(1,Math.round(img.naturalHeight*scale)),resizeQuality:"high"});processingImage=bitmap}
-   }
-   if(token!==processingToken){if(processingImage!==img)processingImage.close?.();return}
-   await waitForPixelPassMatting();
-   const matte=await window.runPixelPassMatting(processingImage,message=>{if(token===processingToken){$("processingText").textContent=message;$("processingText").classList.add("show")}});
-   if(token!==processingToken){if(processingImage!==img)processingImage.close?.();return}
-   const refined=guidedRefineAlpha(processingImage,matte);
-   if(refined.foregroundRatio<.025||refined.foregroundRatio>.92)throw new Error("The subject matte did not pass the quality check. Try a clearer, well-lit photo with the full head and shoulders visible.");
-   const width=processingImage.naturalWidth||processingImage.width,height=processingImage.naturalHeight||processingImage.height,person=document.createElement("canvas");person.width=width;person.height=height;
-   const p=person.getContext("2d");p.drawImage(processingImage,0,0,width,height);p.globalCompositeOperation="destination-in";p.drawImage(refined.canvas,0,0);
-   if(!mobile)decontaminateSubjectEdges(person,processingImage,refined.canvas);
-   const face=await detectPhotoFace(img);if(face)await applyFaceLighting(person,img,face);
-   if(processingImage!==img)processingImage.close?.();processingImage=img;
+   $("processingText").textContent="Compressing photo for secure processing…";
+   const payload=await createCompactPhotoPayload(img);
    if(token!==processingToken)return;
+   $("processingText").textContent="Removing the background on the secure server…";
+   const response=await fetch("/api/remove-background",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+   });
+   if(!response.ok){
+    const errorBody=await response.json().catch(()=>({}));
+    const message=errorBody.error||"Background removal could not be completed.";
+    if(errorBody.code==="BACKGROUND_SERVICE_NOT_CONFIGURED")throw new Error("Server background removal needs to be connected before photos can be processed. The phone-based AI model has been removed to prevent memory crashes.");
+    if(response.status===429)throw new Error("The background-removal service is busy. Please wait a little and try again.");
+    throw new Error(message)
+   }
+   const pngBlob=await response.blob();
+   if(!pngBlob.size||pngBlob.type!=="image/png")throw new Error("The server did not return a transparent PNG. Please retry.");
+   if(token!==processingToken)return;
+   $("processingText").textContent="Preparing transparent PNG…";
+   const bitmap=await createImageBitmap(pngBlob);
+   const person=document.createElement("canvas");person.width=bitmap.width;person.height=bitmap.height;
+   const p=person.getContext("2d");p.drawImage(bitmap,0,0);bitmap.close?.();
    const blob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
-   if(!blob)throw new Error("The transparent PNG could not be created. Please try another photo.");
+   if(!blob)throw new Error("The transparent PNG could not be prepared for preview.");
+   if(token!==processingToken)return;
    cutoutCanvas=person;cutoutReady=true;
    if(cutoutPreviewUrl)URL.revokeObjectURL(cutoutPreviewUrl);
-   cutoutPreviewUrl=URL.createObjectURL(blob);$("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
+   cutoutPreviewUrl=URL.createObjectURL(blob);
+   $("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
    $("continueBtn").disabled=false;$("transparentBtn").disabled=false;
    $("processingText").classList.remove("error");
-   const engine=matte.engine==="BiRefNet Lite"?"BiRefNet Lite high-detail matte, guided edge refinement and conservative colour-fringe cleanup.":"Portrait-matting fallback, guided edge refinement and conservative colour-fringe cleanup.";
-   $("processingText").textContent=engine+(face?" Face shadow lift was applied gently.":" Face-lighting adjustment was skipped.");
+   $("processingText").textContent="Server background removal completed. Transparent PNG is ready.";
    $("processingText").classList.add("show");
-   $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;capturedCanvas=makeCompositeCanvas();
+   $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;
+   capturedCanvas=makeCompositeCanvas()
   }catch(error){
-   if(processingImage&&originalImage&&processingImage!==originalImage)processingImage.close?.();
    if(token!==processingToken)return;
-   cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;$("editImg").src=photoUrl;$("finalImg").src=photoUrl;
+   cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;
+   $("editImg").src=photoUrl;$("finalImg").src=photoUrl;
    $("continueBtn").disabled=true;$("transparentBtn").disabled=true;$("retryBackgroundBtn").hidden=false;
-   const errorText=String(error?.message||error||"");
-   $("processingText").textContent=/std::bad_alloc|failed to allocate|out of memory/i.test(errorText)?"This phone ran out of working memory while creating the photo model. PixelPass now uses its compact low-memory mode. Close other browser tabs, then tap Try background removal again. If the error repeats, this device may need server-side processing.":(errorText||"Advanced background removal failed. Please retry."); $("processingText").classList.add("show","error")
+   $("processingText").textContent=String(error?.message||"Server background removal failed. Please try again.");
+   $("processingText").classList.add("show","error")
   }
  };
  segmentationQueue=segmentationQueue.catch(()=>{}).then(task);await segmentationQueue
@@ -188,111 +129,4 @@ $("continueBtn").onclick=()=>{if(!cutoutReady){alert("Please wait until the tran
 $("previewBtn").onclick=()=>{if(!photoUrl){show("home");return}$("sumType").textContent=type;$("sumBg").textContent=bg.name;$("sumName").textContent=$("fullName").value.trim()||"—";show("preview")};
 $("saveBtn").onclick=()=>{const output=makeCompositeCanvas();if(output)output.toBlob(blob=>downloadBlob(blob,"pixelpass-photo.png"),"image/png");else alert("The photo is not ready yet. Return to the editor and complete background removal first.")};
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
-<script type="module">
-try{
- const {AutoModel,AutoProcessor,RawImage,pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1");
- // Keep downloaded model weights and the WASM runtime cached for later visits.
- env.useBrowserCache=true;
- env.useWasmCache=true;
- // Single-threaded WASM is the most compatible choice without cross-origin isolation.
- env.backends.onnx.wasm.numThreads=1;
- try{if(navigator.storage?.persist)await navigator.storage.persist()}catch(e){console.info("Persistent model cache was not granted by the browser.",e)}
- let highDetailPromise=null,portraitFallbackPromise=null;
- const modelId="wonfy/BiRefNet_lite-ONNX-webgpu";
- const mobileViewport=()=>window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
- const constrainedDevice=()=>{
-  const memory=Number(navigator.deviceMemory||0),cores=Number(navigator.hardwareConcurrency||0);
-  return mobileViewport()||(memory>0&&memory<=4)||(cores>0&&cores<=4);
- };
- function progressHandler(onStatus,label){
-  return p=>{
-   if(p.status==="progress"&&p.total){
-    const pct=Math.max(0,Math.min(100,Math.round(p.progress??(p.loaded/p.total*100))));
-    const file=p.file?String(p.file).split("/").pop():"model files";
-    onStatus(label+" "+file+" — "+pct+"%");
-   }else if(p.status==="done"){
-    onStatus(label+" Download complete. Preparing model…")
-   }
-  }
- }
- async function findUsableGpuAdapter(){
-  if(!navigator.gpu||typeof navigator.gpu.requestAdapter!=="function")return null;
-  try{
-   let adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});
-   if(!adapter)adapter=await navigator.gpu.requestAdapter();
-   return adapter||null;
-  }catch(error){
-   console.info("PixelPass: WebGPU adapter unavailable; CPU fallback will be used.",error);
-   return null;
-  }
- }
- async function loadHighDetail(onStatus){
-  if(!highDetailPromise){
-   highDetailPromise=(async()=>{
-    onStatus("Loading high-detail BiRefNet Lite model (large first download)…");
-    const model=await AutoModel.from_pretrained(modelId,{dtype:"fp32",model_file_name:"model_fp16",device:"webgpu",progress_callback:progressHandler(onStatus,"Downloading high-detail model:")});
-    onStatus("Preparing high-detail portrait model…");
-    const processor=await AutoProcessor.from_pretrained(modelId);
-    return {model,processor}
-   })().catch(error=>{highDetailPromise=null;throw error});
-  }
-  return highDetailPromise
- }
- async function loadPortraitFallback(onStatus){
-  if(!portraitFallbackPromise){
-   portraitFallbackPromise=(async()=>{
-    onStatus("Loading compact quantized portrait model (about 6.6 MB of weights)…");
-    return await pipeline("background-removal","Xenova/modnet",{
-     device:"wasm",
-     dtype:"q8",
-     session_options:{executionMode:"sequential",graphOptimizationLevel:"basic",enableCpuMemArena:false,enableMemPattern:false},
-     progress_callback:progressHandler(onStatus,"Downloading compact model:")
-    });
-   })().catch(error=>{portraitFallbackPromise=null;throw error});
-  }
-  return portraitFallbackPromise
- }
- window.runPixelPassMatting=async(image,onStatus=()=>{})=>{
-  const compact=constrainedDevice();
-  const gpuAdapter=compact?null:await findUsableGpuAdapter();
-  const imageWidth=image.naturalWidth||image.width,imageHeight=image.naturalHeight||image.height;
-  const modelMaxSide=gpuAdapter?1600:(compact?512:768);
-  const matteMaxSide=gpuAdapter?960:(compact?512:640);
-  const modelScale=Math.min(1,modelMaxSide/Math.max(imageWidth,imageHeight));
-  const modelCanvas=document.createElement("canvas");modelCanvas.width=Math.max(1,Math.round(imageWidth*modelScale));modelCanvas.height=Math.max(1,Math.round(imageHeight*modelScale));
-  modelCanvas.getContext("2d").drawImage(image,0,0,modelCanvas.width,modelCanvas.height);
-  const raw=RawImage.fromCanvas(modelCanvas);
-  const matteScale=Math.min(1,matteMaxSide/Math.max(imageWidth,imageHeight));
-  const matteWidth=Math.max(1,Math.round(imageWidth*matteScale)),matteHeight=Math.max(1,Math.round(imageHeight*matteScale));
-  if(gpuAdapter){
-   try{
-    const {model,processor}=await loadHighDetail(onStatus);
-    onStatus("Analysing the portrait and refining its alpha matte…");
-    const {pixel_values}=await processor(raw);
-    const {output_image}=await model({input_image:pixel_values});
-    const rawMask=RawImage.fromTensor(output_image[0].sigmoid().mul(255).to("uint8"));
-    const mask=await rawMask.resize(matteWidth,matteHeight);
-    return {data:mask.data,width:mask.width,height:mask.height,channels:mask.channels,engine:"BiRefNet Lite"}
-   }catch(error){
-    console.warn("BiRefNet WebGPU unavailable; switching to compact quantized portrait matting.",error);
-   }
-  }
-  onStatus(compact?"Mobile/low-memory device detected. Using the compact quantized CPU model…": "No usable GPU adapter found. Using the compact quantized CPU model…");
-  const fallback=await loadPortraitFallback(onStatus);
-  onStatus("Separating the person with the quantized CPU model…");
-  const result=await fallback(raw);
-  const cutout=Array.isArray(result)?result[0]:result;
-  if(!cutout||cutout.channels!==4)throw new Error("The portrait-matting model returned an unexpected image.");
-  const alpha=new Uint8Array(cutout.width*cutout.height);
-  for(let i=0,j=3;i<alpha.length;i++,j+=4)alpha[i]=cutout.data[j];
-  const alphaImage=new RawImage(alpha,cutout.width,cutout.height,1);
-  const resizedAlpha=await alphaImage.resize(matteWidth,matteHeight);
-  return {data:resizedAlpha.data,width:resizedAlpha.width,height:resizedAlpha.height,channels:1,engine:"MODNet (q8 quantized, low-memory WASM)"}
- };
- window.dispatchEvent(new Event("pixelpass-matting-ready"));
-}catch(error){
- console.error("PixelPass matting engine failed to load.",error);
- window.pixelPassMattingLoadError=error;
- window.dispatchEvent(new Event("pixelpass-matting-ready"));
-}
-</script></body></html>
+</body></html>l>

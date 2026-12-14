@@ -180,10 +180,30 @@ $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.c
 <script type="module">
 try{
  const {AutoModel,AutoProcessor,RawImage,pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1");
- // Keep the software fallback on single-threaded WebAssembly so it works without WebGPU/SAB.
+ // Keep downloaded model weights and the WASM runtime cached for later visits.
+ env.useBrowserCache=true;
+ env.useWasmCache=true;
+ // Single-threaded WASM is the most compatible choice without cross-origin isolation.
  env.backends.onnx.wasm.numThreads=1;
+ try{if(navigator.storage?.persist)await navigator.storage.persist()}catch(e){console.info("Persistent model cache was not granted by the browser.",e)}
  let highDetailPromise=null,portraitFallbackPromise=null;
  const modelId="wonfy/BiRefNet_lite-ONNX-webgpu";
+ const mobileViewport=()=>window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ const constrainedDevice=()=>{
+  const memory=Number(navigator.deviceMemory||0),cores=Number(navigator.hardwareConcurrency||0);
+  return (memory>0&&memory<=4)||(cores>0&&cores<=4)||(mobileViewport()&&(!memory||memory<=4));
+ };
+ function progressHandler(onStatus,label){
+  return p=>{
+   if(p.status==="progress"&&p.total){
+    const pct=Math.max(0,Math.min(100,Math.round(p.progress??(p.loaded/p.total*100))));
+    const file=p.file?String(p.file).split("/").pop():"model files";
+    onStatus(label+" "+file+" — "+pct+"%");
+   }else if(p.status==="done"){
+    onStatus(label+" Download complete. Preparing model…")
+   }
+  }
+ }
  async function findUsableGpuAdapter(){
   if(!navigator.gpu||typeof navigator.gpu.requestAdapter!=="function")return null;
   try{
@@ -198,9 +218,9 @@ try{
  async function loadHighDetail(onStatus){
   if(!highDetailPromise){
    highDetailPromise=(async()=>{
-    onStatus("Loading BiRefNet Lite high-detail model (about 123 MB on first use)…");
-    const model=await AutoModel.from_pretrained(modelId,{dtype:"fp32",model_file_name:"model_fp16",device:"webgpu",progress_callback:p=>{if(p.status==="progress"&&p.total)onStatus("Downloading high-detail portrait model… "+Math.round(p.progress||0)+"%")}});
-    onStatus("Preparing portrait model…");
+    onStatus("Loading high-detail BiRefNet Lite model (large first download)…");
+    const model=await AutoModel.from_pretrained(modelId,{dtype:"fp32",model_file_name:"model_fp16",device:"webgpu",progress_callback:progressHandler(onStatus,"Downloading high-detail model:")});
+    onStatus("Preparing high-detail portrait model…");
     const processor=await AutoProcessor.from_pretrained(modelId);
     return {model,processor}
    })().catch(error=>{highDetailPromise=null;throw error});
@@ -210,38 +230,45 @@ try{
  async function loadPortraitFallback(onStatus){
   if(!portraitFallbackPromise){
    portraitFallbackPromise=(async()=>{
-    onStatus("Loading lightweight portrait-matting fallback…");
-    return await pipeline("background-removal","Xenova/modnet",{device:"wasm",dtype:"fp32",progress_callback:p=>{if(p.status==="progress"&&p.total)onStatus("Downloading CPU portrait model… "+Math.round(p.progress||0)+"%")}});
+    onStatus("Loading compact quantized portrait model (about 6.6 MB of weights)…");
+    return await pipeline("background-removal","Xenova/modnet",{
+     device:"wasm",
+     dtype:"uint8",
+     progress_callback:progressHandler(onStatus,"Downloading compact model:")
+    });
    })().catch(error=>{portraitFallbackPromise=null;throw error});
   }
   return portraitFallbackPromise
  }
  window.runPixelPassMatting=async(image,onStatus=()=>{})=>{
+  const compact=constrainedDevice();
+  const gpuAdapter=compact?null:await findUsableGpuAdapter();
+  const modelMaxSide=gpuAdapter?1600:1024;
+  const matteMaxSide=gpuAdapter?960:768;
   const sourceCanvas=document.createElement("canvas");sourceCanvas.width=image.naturalWidth;sourceCanvas.height=image.naturalHeight;
   const sourceContext=sourceCanvas.getContext("2d");sourceContext.drawImage(image,0,0);
-  const modelScale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+  const modelScale=Math.min(1,modelMaxSide/Math.max(image.naturalWidth,image.naturalHeight));
   const modelCanvas=document.createElement("canvas");modelCanvas.width=Math.max(1,Math.round(image.naturalWidth*modelScale));modelCanvas.height=Math.max(1,Math.round(image.naturalHeight*modelScale));
   modelCanvas.getContext("2d").drawImage(sourceCanvas,0,0,modelCanvas.width,modelCanvas.height);
   const raw=RawImage.fromCanvas(modelCanvas);
-  const matteScale=Math.min(1,960/Math.max(image.naturalWidth,image.naturalHeight));
+  const matteScale=Math.min(1,matteMaxSide/Math.max(image.naturalWidth,image.naturalHeight));
   const matteWidth=Math.max(1,Math.round(image.naturalWidth*matteScale)),matteHeight=Math.max(1,Math.round(image.naturalHeight*matteScale));
-  const gpuAdapter=await findUsableGpuAdapter();
   if(gpuAdapter){
    try{
     const {model,processor}=await loadHighDetail(onStatus);
-    onStatus("Analysing the portrait and refining the alpha matte…");
+    onStatus("Analysing the portrait and refining its alpha matte…");
     const {pixel_values}=await processor(raw);
     const {output_image}=await model({input_image:pixel_values});
     const rawMask=RawImage.fromTensor(output_image[0].sigmoid().mul(255).to("uint8"));
     const mask=await rawMask.resize(matteWidth,matteHeight);
     return {data:mask.data,width:mask.width,height:mask.height,channels:mask.channels,engine:"BiRefNet Lite"}
    }catch(error){
-    console.warn("BiRefNet WebGPU unavailable; switching to portrait matting fallback.",error);
+    console.warn("BiRefNet WebGPU unavailable; switching to compact quantized portrait matting.",error);
    }
   }
-  onStatus(gpuAdapter?"High-detail GPU processing was unavailable; switching to CPU mode…":"No usable GPU adapter found; switching to CPU mode…");
+  onStatus(compact?"Mobile/low-memory device detected. Using the compact quantized CPU model…": "No usable GPU adapter found. Using the compact quantized CPU model…");
   const fallback=await loadPortraitFallback(onStatus);
-  onStatus("Separating the person with the CPU portrait-matting model…");
+  onStatus("Separating the person with the quantized CPU model…");
   const result=await fallback(raw);
   const cutout=Array.isArray(result)?result[0]:result;
   if(!cutout||cutout.channels!==4)throw new Error("The portrait-matting model returned an unexpected image.");
@@ -249,7 +276,7 @@ try{
   for(let i=0,j=3;i<alpha.length;i++,j+=4)alpha[i]=cutout.data[j];
   const alphaImage=new RawImage(alpha,cutout.width,cutout.height,1);
   const resizedAlpha=await alphaImage.resize(matteWidth,matteHeight);
-  return {data:resizedAlpha.data,width:resizedAlpha.width,height:resizedAlpha.height,channels:1,engine:"MODNet"}
+  return {data:resizedAlpha.data,width:resizedAlpha.width,height:resizedAlpha.height,channels:1,engine:"MODNet (uint8 quantized)"}
  };
  window.dispatchEvent(new Event("pixelpass-matting-ready"));
 }catch(error){

@@ -31,11 +31,13 @@
 <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
  <div class="auth-panel">
   <div class="auth-top"><div><h2 id="authTitle">Your PixelPass account</h2><p id="authIntro">Create an account or sign in to continue. You can close this window at any time.</p></div><button class="auth-close" id="authClose" type="button" aria-label="Close">×</button></div>
-  <div class="auth-switch"><button type="button" id="signupMode" class="active">Create account</button><button type="button" id="loginMode">Sign in</button></div>
+  <div class="auth-switch" id="authSwitch"><button type="button" id="signupMode" class="active">Create account</button><button type="button" id="loginMode">Sign in</button></div>
   <form id="authForm">
-   <div id="authNameWrap"><label class="auth-label" for="authName">Full name</label><input class="field" id="authName" autocomplete="name" placeholder="Your full name"></div>
-   <label class="auth-label" for="authEmail">Email address</label><input class="field" id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com">
-   <label class="auth-label" for="authPassword">Password</label><input class="field" id="authPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+   <div id="authCredentials">
+    <div id="authNameWrap"><label class="auth-label" for="authName">Full name</label><input class="field" id="authName" autocomplete="name" placeholder="Your full name"></div>
+    <label class="auth-label" for="authEmail">Email address</label><input class="field" id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+    <label class="auth-label" for="authPassword">Password</label><input class="field" id="authPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+   </div>
    <div id="authPrintFields" hidden>
     <p class="auth-message">To prepare your print-ready photo, add a phone number and location. You can enter a location yourself or choose to share your current location.</p>
     <label class="auth-label" for="authPhone">Phone number</label><input class="field" id="authPhone" type="tel" autocomplete="tel" placeholder="Your phone number">
@@ -407,8 +409,13 @@ function setAuthMessage(message, isError=false) {
  const node=$("authMessage");node.textContent=message;node.hidden=!message;
  node.classList.toggle("error",!!isError);
 }
-function openAccountGate(action) {
+async function openAccountGate(action) {
+ const {data:{session}}=await pixelpassSupabase.auth.getSession();
+ signedInUser=session?.user||null;
+ if(signedInUser&&action!=="print"){performAccountAction(action);return}
  pendingAccountAction=action;
+ $("authCredentials").hidden=!!signedInUser;
+ $("authSwitch").hidden=!!signedInUser;
  const isPrint=action==="print";
  $("authPrintFields").hidden=!isPrint;
  $("authPhone").required=isPrint;
@@ -483,6 +490,10 @@ $("authForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const button=$("authSubmit");button.disabled=true;button.textContent=authMode==="signup"?"Creating account…":"Signing in…";setAuthMessage("");
  try{
+  if(signedInUser){
+   await completeAccountAction(signedInUser);
+   return;
+  }
   const email=$("authEmail").value.trim();
   const password=$("authPassword").value;
   let user=null;

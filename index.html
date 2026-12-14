@@ -20,7 +20,34 @@
 .auth-location-row{display:flex;gap:8px;align-items:center}
 .auth-location-row .field{flex:1;min-width:0}
 .auth-location-row button{width:auto;min-height:48px;margin:6px 0;padding:10px 12px;font-size:12px}
-</style></head><body><main class="app"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div></header>
+
+.top-auth{display:flex;align-items:center;gap:7px;margin-left:auto}
+.top-auth button{border:1px solid #dce2ee;background:#fff;color:#314a7e;border-radius:11px;padding:9px 11px;font-size:11px;font-weight:800;min-height:38px;cursor:pointer;white-space:nowrap}
+.top-auth button.primary{background:#2d477f;color:#fff;border-color:#2d477f}
+.account-dialog{width:min(94vw,520px);max-height:92dvh;overflow:auto;border:0;border-radius:22px;padding:0;color:var(--ink);box-shadow:0 24px 80px #10182745}
+.account-dialog::backdrop{background:#10182799;backdrop-filter:blur(3px)}
+.account-panel{padding:20px;background:#f8f9fc}
+.account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.account-head h2{margin:0 0 4px;font-size:20px}
+.account-head p{margin:0;color:var(--muted);font-size:12px}
+.account-tabs{display:flex;gap:6px;overflow:auto;padding:3px 0 12px;scrollbar-width:thin}
+.account-tabs button{border:1px solid #e2e7f0;background:#fff;color:#596782;border-radius:11px;padding:10px 12px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
+.account-tabs button.active{background:#2d477f;color:#fff;border-color:#2d477f}
+.account-content{min-height:250px}
+.account-card{background:#fff;border:1px solid #e8ecf3;border-radius:16px;padding:15px;margin:8px 0}
+.account-card h3{font-size:14px;margin:0 0 8px}
+.account-muted{font-size:12px;line-height:1.5;color:#7a8498}
+.account-stat{font-size:27px;font-weight:900;color:#263d75;margin:3px 0}
+.account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf0f5;font-size:12px}
+.account-row:last-child{border-bottom:0}
+.account-row strong{font-size:12px}
+.account-content .field{margin:5px 0 10px}
+.account-empty{text-align:center;padding:30px 15px;color:#7b8598}
+.account-empty b{display:block;color:#263d75;font-size:14px;margin-bottom:7px}
+.account-action{border:0;background:#2d477f;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;min-height:44px;cursor:pointer}
+.account-action.secondary{background:#eef2fa;color:#314a7e}
+@media(max-width:380px){.top-auth button{padding:8px;font-size:10px}.account-panel{padding:14px}}
+</style></head><body><main class="app"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
 <button class="action" id="galleryBtn"><span class="ico">🖼️</span><span class="copy"><strong>Choose from gallery</strong><small>Upload a photo already on your device</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -49,6 +76,22 @@
   <button class="auth-secondary" id="authCancel" type="button">Not now</button>
  </div>
 </dialog>
+
+<dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+ <div class="account-panel">
+  <div class="account-head"><div><h2 id="accountTitle">My PixelPass</h2><p id="accountEmail"></p></div><button class="auth-close" id="accountClose" type="button" aria-label="Close account">×</button></div>
+  <nav class="account-tabs" aria-label="Account sections">
+   <button type="button" data-account-tab="overview" class="active">Overview</button>
+   <button type="button" data-account-tab="profile">Profile</button>
+   <button type="button" data-account-tab="photos">My Photos</button>
+   <button type="button" data-account-tab="orders">Orders</button>
+   <button type="button" data-account-tab="cart">Cart</button>
+   <button type="button" data-account-tab="settings">Settings</button>
+  </nav>
+  <div class="account-content" id="accountContent" aria-live="polite"><div class="account-card">Loading your account…</div></div>
+ </div>
+</dialog>
+
 <input type="file" id="fileInput" accept="image/*"><section id="cameraScreen" class="camera-screen" aria-label="Passport photo camera"><div class="camera-top"><button id="closeCamera">Cancel</button><strong>Take your passport photo</strong><button id="flipCamera">↻</button></div><div class="camera-stage"><video id="cameraVideo" autoplay playsinline muted></video><div class="camera-guide"></div><div class="auto-status" id="autoStatus">Checking camera…</div><div class="posture-meter" id="postureMeter" data-level="bad" aria-live="polite"><div class="posture-meter-head"><span id="postureLabel">Posture check</span><strong id="postureState">Needs adjustment</strong></div><div class="posture-track"><div class="posture-fill" id="postureFill"></div></div></div></div><div class="camera-help">Keep your full head, neck and the full width of both shoulders inside the wide guide. Leave a little space above your head.</div><div class="camera-controls"><button class="camera-small" id="cameraGallery" aria-label="Choose from gallery">▧</button><button class="shutter" id="capturePhoto" aria-label="Capture photo"></button><button class="camera-small" id="cameraHelp" aria-label="Camera tips">?</button></div></section><canvas id="captureCanvas" hidden></canvas></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script><script>const $=id=>document.getElementById(id);
 let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),poseLandmarker=null,poseLandmarkerPromise=null,visionTasksModulePromise=null,visionFilesetPromise=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,autoCheckInFlight=false,autoPoseHistory=[],selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
@@ -66,9 +109,9 @@ function pick(camera){const f=$("fileInput");camera?f.setAttribute("capture","en
 $("galleryBtn").onclick=()=>pick(false);$("changePhotoBtn").onclick=()=>pick(false);
 $("studioBtn").onclick=()=>alert("Photo studio discovery and booking will be added in a future version.");
 function setPhotoProgress(percent,stage,caption){const value=Math.max(0,Math.min(100,Math.round(percent)));const wrap=$("photoProgress");if(!wrap)return;wrap.classList.add("show");$("progressPercent").textContent=value+"%";$("progressStage").textContent=stage;$("progressCaption").textContent=caption||"Your photo is being processed on this device.";$("progressFill").style.width=value+"%";$("progressTrack").setAttribute("aria-valuenow",String(value))}
-function loadPhoto(url,blob){if(photoUrl&&photoUrl.startsWith("blob:"))URL.revokeObjectURL(photoUrl);if(cutoutPreviewUrl){URL.revokeObjectURL(cutoutPreviewUrl);cutoutPreviewUrl=null}processingToken++;photoUrl=url;photoBlob=blob;cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;$("editImg").src=url;$("finalImg").src=url;$("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;$("processingText").classList.remove("error");$("processingText").textContent="Removing the background and creating a transparent PNG…";$("processingText").classList.add("show");setPhotoProgress(3,"Preparing photo…","Your photo is ready for on-device processing.");$("retryBackgroundBtn").hidden=true;$("transparentBtn").disabled=true;$("continueBtn").disabled=true;show("editor");processPhotoToTransparent()}
+function loadPhoto(url,blob,method="gallery"){photoSource=method;photoSessionLoggedFor=null;if(photoUrl&&photoUrl.startsWith("blob:"))URL.revokeObjectURL(photoUrl);if(cutoutPreviewUrl){URL.revokeObjectURL(cutoutPreviewUrl);cutoutPreviewUrl=null}processingToken++;photoUrl=url;photoBlob=blob;cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;$("editImg").src=url;$("finalImg").src=url;$("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;$("processingText").classList.remove("error");$("processingText").textContent="Removing the background and creating a transparent PNG…";$("processingText").classList.add("show");setPhotoProgress(3,"Preparing photo…","Your photo is ready for on-device processing.");$("retryBackgroundBtn").hidden=true;$("transparentBtn").disabled=true;$("continueBtn").disabled=true;show("editor");processPhotoToTransparent()}
 $("fileInput").onchange=e=>{const file=e.target.files[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Please choose an image file.");return}loadPhoto(URL.createObjectURL(file),file);e.target.value=""};
-function captureNow(){const video=$("cameraVideo");if(!video.videoWidth)return;const c=$("captureCanvas");const targetRatio=2/3;let cropW=Math.min(video.videoWidth,video.videoHeight*targetRatio);let cropH=cropW/targetRatio;if(cropH>video.videoHeight){cropH=video.videoHeight;cropW=cropH*targetRatio}const sx=(video.videoWidth-cropW)/2;const sy=Math.max(0,Math.min(video.videoHeight-cropH,(video.videoHeight-cropH)*.28));c.width=900;c.height=1350;const ctx=c.getContext("2d");if(cameraFacing==="user"){ctx.translate(c.width,0);ctx.scale(-1,1)}ctx.drawImage(video,sx,sy,cropW,cropH,0,0,c.width,c.height);stopCamera();c.toBlob(blob=>{if(!blob)return;loadPhoto(c.toDataURL("image/jpeg",.96),blob)}, "image/jpeg",.96)}
+function captureNow(){const video=$("cameraVideo");if(!video.videoWidth)return;const c=$("captureCanvas");const targetRatio=2/3;let cropW=Math.min(video.videoWidth,video.videoHeight*targetRatio);let cropH=cropW/targetRatio;if(cropH>video.videoHeight){cropH=video.videoHeight;cropW=cropH*targetRatio}const sx=(video.videoWidth-cropW)/2;const sy=Math.max(0,Math.min(video.videoHeight-cropH,(video.videoHeight-cropH)*.28));c.width=900;c.height=1350;const ctx=c.getContext("2d");if(cameraFacing==="user"){ctx.translate(c.width,0);ctx.scale(-1,1)}ctx.drawImage(video,sx,sy,cropW,cropH,0,0,c.width,c.height);stopCamera();c.toBlob(blob=>{if(!blob)return;loadPhoto(c.toDataURL("image/jpeg",.96),blob,"camera")}, "image/jpeg",.96)}
 $("capturePhoto").onclick=()=>{if(!cameraStream)return;captureNow()};
 async function startAutoCapture(){
  const status=$("autoStatus"),streamAtStart=cameraStream;
@@ -333,6 +376,7 @@ async function processPhotoToTransparent(){
    const pngBlob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
    if(!pngBlob)throw new Error("PixelPass could not create the transparent PNG. Please try again.");
    cutoutCanvas=person;cutoutReady=true;
+   if(signedInUser)recordPhotoSession(signedInUser);
    if(cutoutPreviewUrl)URL.revokeObjectURL(cutoutPreviewUrl);
    cutoutPreviewUrl=URL.createObjectURL(pngBlob);
    $("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
@@ -401,6 +445,7 @@ $("saveBtn").onclick=()=>openAccountGate("download");$("readyPrintBtn").onclick=
 const SUPABASE_URL = "https://maeizzzfsqagcrqfveyj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_TvNFbtCJnQ6GkOWnvQ10Jw_goPZaFQW";
 const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],orders:[],cart:[]};
 let authMode = "signup";
 let pendingAccountAction = null;
 let signedInUser = null;
@@ -455,7 +500,128 @@ async function savePixelPassProfile(user){
  const {error}=await pixelpassSupabase.from("profiles").upsert(profile,{onConflict:"id"});
  if(error)throw error;
 }
-function performAccountAction(action){
+async function recordPhotoSession(user){
+ if(!user||!cutoutReady||photoSessionLoggedFor===user.id)return;
+ const {error}=await pixelpassSupabase.from("photo_sessions").insert({
+  user_id:user.id,photo_type:type,background_color:bg.color,capture_method:photoSource
+ });
+ if(error){console.warn("PixelPass could not save photo history:",error.message);return}
+ photoSessionLoggedFor=user.id;
+}
+function openAuthFromHeader(mode){
+ pendingAccountAction=null;signedInUser=null;
+ $("authPrintFields").hidden=true;$("authPhone").required=false;$("authLocation").required=false;
+ $("authCredentials").hidden=false;$("authSwitch").hidden=false;
+ ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=false);
+ updateAuthMode(mode);
+ $("authIntro").textContent=mode==="signup"?"Create your free PixelPass account to keep your photo activity and account details together.":"Welcome back. Sign in to open your PixelPass account.";
+ if(!$("authDialog").open)$("authDialog").showModal();
+}
+function updateHeaderAuth(user){
+ $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;
+}
+function accountElement(tag,className,text){
+ const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;
+}
+function accountCard(title,description){
+ const card=accountElement("section","account-card");if(title)card.appendChild(accountElement("h3","",title));if(description)card.appendChild(accountElement("p","account-muted",description));return card;
+}
+function accountButton(label,handler,secondary=false){
+ const button=accountElement("button","account-action"+(secondary?" secondary":""),label);button.type="button";button.addEventListener("click",handler);return button;
+}
+function renderAccountTab(tab){
+ accountTab=tab;
+ document.querySelectorAll("[data-account-tab]").forEach(button=>button.classList.toggle("active",button.dataset.accountTab===tab));
+ const host=$("accountContent");host.replaceChildren();
+ if(tab==="overview"){
+  const photos=accountCache.photos.length,orders=accountCache.orders.length,cart=accountCache.cart.length;
+  const grid=accountElement("div","account-card");
+  grid.appendChild(accountElement("h3","","Your activity"));
+  const stats=accountElement("div","");
+  [["Photos captured",photos],["Orders",orders],["Cart items",cart]].forEach(([label,value])=>{
+   const cell=accountElement("div","account-row");cell.appendChild(accountElement("span","",label));cell.appendChild(accountElement("strong","",String(value)));stats.appendChild(cell);
+  });
+  grid.appendChild(stats);host.appendChild(grid);
+  const welcome=accountCard("Welcome to PixelPass","Your photos are processed on your device. Your account stores activity records, not the actual passport images.");
+  welcome.appendChild(accountButton("View photo history",()=>renderAccountTab("photos"),true));host.appendChild(welcome);
+ }else if(tab==="profile"){
+  const profile=accountCache.profile||{};
+  const card=accountCard("Profile","Update the name and contact details saved to your PixelPass account.");
+  const form=accountElement("form","");
+  [["Full name","profileName",profile.full_name||""],["Phone number","profilePhone",profile.phone||""],["Location (optional)","profileLocation",profile.location||""]].forEach(([label,id,value])=>{
+   form.appendChild(accountElement("label","auth-label",label));
+   const input=accountElement("input","field");input.id=id;input.value=value;input.type=id==="profilePhone"?"tel":"text";form.appendChild(input);
+  });
+  const save=accountElement("button","account-action","Save profile");save.type="submit";form.appendChild(save);
+  form.addEventListener("submit",async event=>{
+   event.preventDefault();save.disabled=true;save.textContent="Saving…";
+   try{
+    const user=signedInUser;if(!user)throw new Error("Please sign in again.");
+    const updates={id:user.id,full_name:$("profileName").value.trim()||null,phone:$("profilePhone").value.trim()||null,location:$("profileLocation").value.trim()||null,updated_at:new Date().toISOString()};
+    const {error}=await pixelpassSupabase.from("profiles").upsert(updates,{onConflict:"id"});if(error)throw error;
+    accountCache.profile=updates;$("accountTitle").textContent=updates.full_name||"My PixelPass";alert("Your profile has been updated.");
+   }catch(error){alert(error.message||"Could not save your profile.")}finally{save.disabled=false;save.textContent="Save profile"}
+  });
+  card.appendChild(form);host.appendChild(card);
+ }else if(tab==="photos"){
+  const card=accountCard("Photo history","A record of each photo you have successfully prepared. Actual photo files remain on your device.");
+  const count=accountElement("div","account-stat",String(accountCache.photos.length));card.appendChild(count);card.appendChild(accountElement("p","account-muted","Photos prepared with this account"));
+  if(!accountCache.photos.length)card.appendChild(accountElement("div","account-empty","No photo history yet. Your completed photo sessions will appear here."));
+  accountCache.photos.forEach(photo=>{
+   const row=accountElement("div","account-row");const left=accountElement("div","");
+   left.appendChild(accountElement("strong","",photo.photo_type||"Passport photo"));
+   left.appendChild(accountElement("div","account-muted",new Date(photo.created_at).toLocaleString()));
+   row.appendChild(left);row.appendChild(accountElement("span","account-muted",(photo.background_color||"").toUpperCase()));card.appendChild(row);
+  });host.appendChild(card);
+ }else if(tab==="orders"){
+  const card=accountCard("My orders","Track orders connected to your PixelPass account.");
+  if(!accountCache.orders.length){const empty=accountElement("div","account-empty");empty.appendChild(accountElement("b","","No orders yet"));empty.appendChild(accountElement("span","","When you place an order, its details and status will appear here."));card.appendChild(empty)}
+  accountCache.orders.forEach(order=>{const row=accountElement("div","account-row");row.appendChild(accountElement("strong","",order.order_number));row.appendChild(accountElement("span","account-muted",order.status));card.appendChild(row)});
+  host.appendChild(card);
+ }else if(tab==="cart"){
+  const card=accountCard("Your cart","Items you add for future PixelPass services will be shown here.");
+  if(!accountCache.cart.length){const empty=accountElement("div","account-empty");empty.appendChild(accountElement("b","","Your cart is empty"));empty.appendChild(accountElement("span","","There are no items waiting in your cart."));card.appendChild(empty)}
+  accountCache.cart.forEach(item=>{const row=accountElement("div","account-row");row.appendChild(accountElement("strong","",item.item_name));row.appendChild(accountElement("span","account-muted","Qty "+item.quantity));card.appendChild(row)});
+  host.appendChild(card);
+ }else if(tab==="settings"){
+  const card=accountCard("Account settings","Manage your PixelPass sign-in session.");
+  card.appendChild(accountElement("div","account-row","Signed in as "+(signedInUser?.email||"")));
+  card.appendChild(accountButton("Sign out",async()=>{
+   const {error}=await pixelpassSupabase.auth.signOut();if(error){alert(error.message);return}
+   signedInUser=null;updateHeaderAuth(null);$("accountDialog").close();show("home");
+  }));
+  host.appendChild(card);
+ }
+}
+async function openAccountDashboard(tab="overview"){
+ const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+ if(error||!session?.user){openAuthFromHeader("login");return}
+ signedInUser=session.user;updateHeaderAuth(signedInUser);
+ $("accountEmail").textContent=signedInUser.email||"";
+ $("accountTitle").textContent=signedInUser.user_metadata?.full_name||"My PixelPass";
+ $("accountContent").textContent="Loading your account…";
+ if(!$("accountDialog").open)$("accountDialog").showModal();
+ const [profile,photos,orders,cart]=await Promise.all([
+  pixelpassSupabase.from("profiles").select("id,full_name,phone,location").eq("id",signedInUser.id).maybeSingle(),
+  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,created_at").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
+  pixelpassSupabase.from("orders").select("id,order_number,status,total_amount,currency,created_at").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(30),
+  pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50)
+ ]);
+ if(profile.error||photos.error||orders.error||cart.error){$("accountContent").textContent="We couldn't load part of your account. Please refresh and try again.";return}
+ accountCache={profile:profile.data||{},photos:photos.data||[],orders:orders.data||[],cart:cart.data||[]};
+ renderAccountTab(tab);
+}
+$("headerSignup").onclick=()=>openAuthFromHeader("signup");
+$("headerLogin").onclick=()=>openAuthFromHeader("login");
+$("accountButton").onclick=()=>openAccountDashboard();
+$("accountClose").onclick=()=>$("accountDialog").close();
+document.querySelector(".account-tabs").addEventListener("click",event=>{
+ const button=event.target.closest("[data-account-tab]");if(button)renderAccountTab(button.dataset.accountTab);
+});
+pixelpassSupabase.auth.onAuthStateChange((_event,session)=>{
+ signedInUser=session?.user||null;updateHeaderAuth(signedInUser);
+});
+async function performAccountAction(action){
  const output=makeCompositeCanvas();
  if(!output){alert("Your photo is not ready yet. Return to the editor and finish processing.");return}
  const filename=action==="print"?"pixelpass-print-ready.png":"pixelpass-photo.png";
@@ -467,6 +633,8 @@ function performAccountAction(action){
 }
 async function completeAccountAction(user){
  await savePixelPassProfile(user);
+ await recordPhotoSession(user);
+ updateHeaderAuth(user);
  const action=pendingAccountAction;
  pendingAccountAction=null;
  closeAccountGate();
@@ -523,7 +691,7 @@ $("authForm").addEventListener("submit",async event=>{
   button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");
  }
 });
-pixelpassSupabase.auth.getUser().then(({data})=>{signedInUser=data.user||null}).catch(()=>{});
+pixelpassSupabase.auth.getUser().then(({data})=>{signedInUser=data.user||null;updateHeaderAuth(signedInUser)}).catch(()=>{});
 
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
 </body></html>

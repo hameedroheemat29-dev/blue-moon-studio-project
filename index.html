@@ -34,7 +34,7 @@ function handleFaceResults(results){if(!cameraStream||autoBusy)return;const stat
 function measureFaceLight(box){const video=$("cameraVideo"),c=document.createElement("canvas");c.width=24;c.height=24;const x=c.getContext("2d",{willReadFrequently:true});const w=Math.max(1,box.width*video.videoWidth*.7),h=Math.max(1,box.height*video.videoHeight*.7),left=Math.max(0,Math.min(video.videoWidth-w,box.xCenter*video.videoWidth-w/2)),top=Math.max(0,Math.min(video.videoHeight-h,box.yCenter*video.videoHeight-h/2));x.drawImage(video,left,top,w,h,0,0,24,24);const p=x.getImageData(0,0,24,24).data;let total=0;for(let i=0;i<p.length;i+=4)total+=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];return total/(p.length/4)}
 document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show(b.dataset.back));
 function renderSwatches(){$("swatches").innerHTML="";colors.forEach(([name,color])=>{const b=document.createElement("button");b.className="swatch"+(bg.name===name?" selected":"");b.innerHTML='<i style="background:'+color+'"></i>'+name;b.onclick=()=>{bg={name,color};$("editCanvas").style.background=color;$("finalCanvas").style.background=color;renderSwatches();applyBackground()};$("swatches").appendChild(b)})}
-function blobToBase64(blob){
+async function blobToBase64(blob){
  return await new Promise((resolve,reject)=>{
   const reader=new FileReader();
   reader.onload=()=>{const result=String(reader.result||"");const comma=result.indexOf(",");if(comma<0)reject(new Error("Could not prepare the photo for upload."));else resolve(result.slice(comma+1))};

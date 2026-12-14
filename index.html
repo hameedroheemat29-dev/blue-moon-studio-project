@@ -134,13 +134,14 @@ async function processPhotoToTransparent(){
  $("processingText").classList.remove("error");$("processingText").textContent="Loading advanced portrait matting…";$("processingText").classList.add("show");
  const task=async()=>{
   if(token!==processingToken)return;
+  let originalImage=null,processingImage=null;
   try{
-   const img=new Image();img.decoding="async";
+   const img=new Image();originalImage=img;img.decoding="async";
    const loaded=new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("The selected photo could not be opened."))});
    img.src=photoUrl;await loaded;
    if(token!==processingToken)return;
    const mobile=window.matchMedia?.("(max-width: 767px)").matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-   let processingImage=img;
+   processingImage=img;
    if(mobile&&typeof createImageBitmap==="function"){
     const maxPhotoSide=1440,scale=Math.min(1,maxPhotoSide/Math.max(img.naturalWidth,img.naturalHeight));
     if(scale<1){$("processingText").textContent="Preparing a phone-friendly working copy…";const bitmap=await createImageBitmap(img,{resizeWidth:Math.max(1,Math.round(img.naturalWidth*scale)),resizeHeight:Math.max(1,Math.round(img.naturalHeight*scale)),resizeQuality:"high"});processingImage=bitmap}
@@ -154,8 +155,8 @@ async function processPhotoToTransparent(){
    const width=processingImage.naturalWidth||processingImage.width,height=processingImage.naturalHeight||processingImage.height,person=document.createElement("canvas");person.width=width;person.height=height;
    const p=person.getContext("2d");p.drawImage(processingImage,0,0,width,height);p.globalCompositeOperation="destination-in";p.drawImage(refined.canvas,0,0);
    if(!mobile)decontaminateSubjectEdges(person,processingImage,refined.canvas);
-   const face=await detectPhotoFace(processingImage);if(face)await applyFaceLighting(person,processingImage,face);
-   if(processingImage!==img)processingImage.close?.();
+   const face=await detectPhotoFace(img);if(face)await applyFaceLighting(person,img,face);
+   if(processingImage!==img)processingImage.close?.();processingImage=img;
    if(token!==processingToken)return;
    const blob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
    if(!blob)throw new Error("The transparent PNG could not be created. Please try another photo.");
@@ -169,10 +170,12 @@ async function processPhotoToTransparent(){
    $("processingText").classList.add("show");
    $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;capturedCanvas=makeCompositeCanvas();
   }catch(error){
+   if(processingImage&&originalImage&&processingImage!==originalImage)processingImage.close?.();
    if(token!==processingToken)return;
    cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;$("editImg").src=photoUrl;$("finalImg").src=photoUrl;
    $("continueBtn").disabled=true;$("transparentBtn").disabled=true;$("retryBackgroundBtn").hidden=false;
-   $("processingText").textContent=error?.message||"Advanced background removal failed. Please retry."; $("processingText").classList.add("show","error")
+   const errorText=String(error?.message||error||"");
+   $("processingText").textContent=/std::bad_alloc|failed to allocate|out of memory/i.test(errorText)?"This phone ran out of working memory while creating the photo model. PixelPass now uses its compact low-memory mode. Close other browser tabs, then tap Try background removal again. If the error repeats, this device may need server-side processing.":(errorText||"Advanced background removal failed. Please retry."); $("processingText").classList.add("show","error")
   }
  };
  segmentationQueue=segmentationQueue.catch(()=>{}).then(task);await segmentationQueue

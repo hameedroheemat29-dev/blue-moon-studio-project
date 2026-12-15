@@ -17,7 +17,7 @@
 .auth-message{font-size:12px;line-height:1.5;color:#526a9f;background:#edf2fa;border-radius:12px;padding:10px 12px;margin:12px 0}
 .auth-message.error{color:#9b3434;background:#fff0f0}
 .auth-secondary{border:0;background:none;color:#38558e;font-weight:700;padding:12px 4px;cursor:pointer}
-.auth-location-row{display:flex;gap:8px;align-items:center}
+.auth-location-row{display:flex;gap:8px;align-items:flex-start}.auth-location-row .field{resize:vertical;min-height:88px;line-height:1.45}.auth-location-row button{flex:0 0 auto}
 .auth-location-row .field{flex:1;min-width:0}
 .auth-location-row button{width:auto;min-height:48px;margin:6px 0;padding:10px 12px;font-size:12px}
 
@@ -68,7 +68,7 @@
    <div id="authPrintFields" hidden>
     <p class="auth-message">To prepare your print-ready photo, add a phone number and your order location. Choose “Use my location” to share your current GPS position. PixelPass only requests it when you tap the button.</p>
     <label class="auth-label" for="authPhone">Phone number</label><input class="field" id="authPhone" type="tel" autocomplete="tel" placeholder="Your phone number">
-    <label class="auth-label" for="authLocation">Location</label><div class="auth-location-row"><input class="field" id="authLocation" autocomplete="street-address" placeholder="Enter your city or area"><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div>
+    <label class="auth-label" for="authLocation">Full order location</label><div class="auth-location-row"><textarea class="field" id="authLocation" rows="3" autocomplete="street-address" placeholder="Enter your full address or use your current location"></textarea><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div><p class="note">Review the detected address before submitting. Location details are looked up from OpenStreetMap; the address may be approximate. © OpenStreetMap contributors.</p>
    </div>
    <div id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></div>
    <button class="btn" id="authSubmit" type="submit">Create account</button>
@@ -704,20 +704,42 @@ $("signupMode").onclick=()=>updateAuthMode("signup");
 $("loginMode").onclick=()=>updateAuthMode("login");
 $("authDialog").addEventListener("click",e=>{if(e.target===$("authDialog"))closeAccountGate()});
 $("useLocationBtn").onclick=()=>{
- if(!navigator.geolocation){setAuthMessage("Location sharing is not available in this browser. Please enter your location manually.",true);return}
+ if(!navigator.geolocation){setAuthMessage("Location sharing is not available in this browser. Please enter your full address manually.",true);return}
  const locationButton=$("useLocationBtn");
  locationButton.disabled=true;
  locationButton.textContent="Locating…";
- setAuthMessage("Requesting permission and finding your current GPS location…");
- navigator.geolocation.getCurrentPosition(position=>{
+ setAuthMessage("Requesting permission to find your current location…");
+ navigator.geolocation.getCurrentPosition(async position=>{
   const {latitude,longitude,accuracy}=position.coords;
-  const accuracyText=Number.isFinite(accuracy)?" (reported accuracy ±"+Math.round(accuracy)+" m)":"";
-  $("authLocation").value="GPS: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+accuracyText;
-  setAuthMessage("Current GPS location added. Review it before continuing; it will be saved with your profile.");
-  locationButton.disabled=false;
-  locationButton.textContent="Update location";
+  const accuracyText=Number.isFinite(accuracy)?"±"+Math.round(accuracy)+" m":"not reported";
+  try{
+   const params=new URLSearchParams({format:"jsonv2",lat:String(latitude),lon:String(longitude),zoom:"18",addressdetails:"1","accept-language":"en"});
+   const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+params.toString(),{headers:{Accept:"application/json"}});
+   if(!response.ok)throw new Error("Address lookup unavailable");
+   const result=await response.json();
+   const a=result.address||{};
+   const parts=[
+    a.house_number&&a.road?[a.house_number,a.road].join(" "):a.road||a.pedestrian||a.footway,
+    a.neighbourhood||a.suburb||a.quarter||a.hamlet,
+    a.city||a.town||a.village||a.municipality||a.county,
+    a.state_district||a.county,
+    a.state,
+    a.postcode,
+    a.country
+   ].filter((value,index,array)=>value&&array.indexOf(value)===index);
+   const address=parts.join(", ")||result.display_name;
+   if(!address)throw new Error("No readable address was returned");
+   $("authLocation").value=address+"\nGPS: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+" (accuracy "+accuracyText+")";
+   setAuthMessage("Address found. Review the full location and GPS details above. They will be submitted with the rest of your form when you continue.");
+  }catch(error){
+   $("authLocation").value="GPS coordinates: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+" (accuracy "+accuracyText+")";
+   setAuthMessage("We couldn't retrieve the street address right now. Your GPS coordinates are shown; add or correct the full address before submitting.",true);
+  }finally{
+   locationButton.disabled=false;
+   locationButton.textContent="Update location";
+  }
  },error=>{
-  setAuthMessage(error.code===1?"Location permission was not granted. You can type your location instead.":error.code===3?"Getting your location took too long. Try again or enter it manually.":"Could not get your location. Please enter it manually.",true);
+  setAuthMessage(error.code===1?"Location permission was not granted. You can type your full address instead.":error.code===3?"Getting your location took too long. Try again or enter your address manually.":"Could not get your location. Please enter it manually.",true);
   locationButton.disabled=false;
   locationButton.textContent="Use my location";
  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});

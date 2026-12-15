@@ -717,7 +717,7 @@ $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDial
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
 $("photoOrderForm").addEventListener("submit",event=>{
  event.preventDefault();
- const location=$("printCustomerLocation").value.trim(),parts=location.replace(/\\s+/g," ").split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
+ const location=$("printCustomerLocation").value.trim(),parts=location.replace(/\s+/g," ").split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
  if(parts.length<6){$("printLocationStatus").textContent="Enter a complete readable address with at least 6 words, including street or area, town/city and state.";return}
  $("photoOrderDialog").close();
  prepareSavedPhotoPrint();

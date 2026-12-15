@@ -789,7 +789,7 @@ $("headerLogin").onclick=()=>openAuthFromHeader("login");
 $("accountButton").onclick=()=>openAccountDashboard();
 $("accountClose").onclick=()=>$("accountDialog").close();
 document.querySelector(".account-tabs").addEventListener("click",event=>{
- const button=event.target.closest("[data-account-tab]");if(button)renderAccountTab(button.dataset.accountTab);
+ const button=event.target.closest("[data-account-tab]");if(button){if(button.dataset.accountTab==="admin"&&!isPixelPassSuperAdmin)return;renderAccountTab(button.dataset.accountTab);}
 });
 pixelpassSupabase.auth.onAuthStateChange((_event,session)=>{
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);

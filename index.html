@@ -757,13 +757,15 @@ $("photoOrderForm").addEventListener("submit",async event=>{
  try{
   const orderNumber="PP-"+Date.now().toString().slice(-9);
   const {data,error}=await pixelpassSupabase.from("orders").insert({
-   user_id:session.user.id,order_number:orderNumber,status:"pending",total_amount:total,currency:"NGN",
+   user_id:session.user.id,order_number:orderNumber,status:"pending_payment",total_amount:total,currency:"NGN",
    items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:printPricing.price_per_sheet,photos_per_sheet:printPricing.photos_per_sheet,customer_name:name,phone,email:email||null,delivery_address:location}]
   }).select("id,order_number,status,total_amount,currency,created_at").single();
   if(error)throw error;
+  const {data:checkout,error:checkoutError}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"initialize",orderId:data.id}});
+  if(checkoutError)throw checkoutError;
+  if(!checkout?.authorization_url)throw new Error(checkout?.error||"Paystack did not return a checkout link.");
   $("photoOrderDialog").close();
-  await openAccountDashboard("orders");
-  alert("Your print order "+data.order_number+" has been placed. You can track it in My Account → Orders.");
+  window.location.assign(checkout.authorization_url);
  }catch(error){
   $("printLocationStatus").textContent=error.message||"We couldn't place your order. Please try again.";
  }finally{button.disabled=false;button.textContent="Submit details & place order"}
@@ -941,6 +943,20 @@ $("authForm").addEventListener("submit",async event=>{
  }
 });
 pixelpassSupabase.auth.getUser().then(({data})=>{signedInUser=data.user||null;updateHeaderAuth(signedInUser)}).catch(()=>{});
+(async()=>{
+ const params=new URLSearchParams(window.location.search),reference=params.get("reference");
+ if(params.get("payment")!=="callback"||!reference)return;
+ history.replaceState({},document.title,window.location.pathname);
+ const {data:{session}}=await pixelpassSupabase.auth.getSession();
+ if(!session){alert("Payment return received. Please sign in to verify your order.");return}
+ const {data,error}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"verify",reference}});
+ if(error||data?.status!=="paid"){
+  alert(data?.message||data?.error||"We couldn't confirm this payment yet. Your order remains unpaid. Open My Account → Orders to retry or contact support.");
+  await openAccountDashboard("orders");return;
+ }
+ await openAccountDashboard("orders");
+ alert("Payment confirmed. Your PixelPass order is now marked as PAID.");
+})();
 
 $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;</script>
 </body></html>

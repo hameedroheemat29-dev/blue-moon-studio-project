@@ -79,7 +79,7 @@
 
 <dialog class="photo-view-dialog" id="photoViewDialog" aria-labelledby="photoViewTitle"><div class="photo-view-panel"><div class="account-head"><div><h2 id="photoViewTitle">View passport photo</h2><p id="photoViewCaption">Your saved photo</p></div><button class="auth-close" id="photoViewClose" type="button" aria-label="Close photo preview">×</button></div><div class="photo-view-image-wrap"><img class="photo-view-image" id="photoViewImage" alt="Saved passport photo"></div><button class="btn alt" id="photoViewPrintBtn" type="button">Print this photo</button></div></dialog>
 <dialog class="photo-print-dialog" id="photoPrintDialog" aria-labelledby="photoPrintTitle"><div class="photo-print-panel"><div class="account-head"><div><h2 id="photoPrintTitle">Print passport photos</h2><p>Choose how many copies you need.</p></div><button class="auth-close" id="photoPrintClose" type="button" aria-label="Close print options">×</button></div><label class="auth-label" for="printCopiesSelect">Number of copies</label><select class="field" id="printCopiesSelect"><option value="1">1 copy</option><option value="2">2 copies</option><option value="4">4 copies</option><option value="6" selected>6 copies</option><option value="8">8 copies</option><option value="12">12 copies</option><option value="18">18 copies</option><option value="24">24 copies</option><option value="30">30 copies</option></select><p class="account-muted">A 4 × 6-inch sheet fits up to 6 passport photos at 35 × 45 mm each. Larger orders use additional sheets.</p><div class="account-card"><div class="label">ESTIMATED PRINT PRICE</div><div class="photo-print-total" id="photoPrintTotal">₦2,000</div><div class="account-muted" id="photoPrintBreakdown">1 sheet × ₦2,000 · up to 6 copies per sheet</div></div><div class="photo-print-preview" id="photoPrintPreview" aria-label="Print sheet preview"></div><p class="note">Price is PixelPass’s proposed print-service price, not a Nigerian passport application fee. Printer paper size and print quality may vary by shop.</p><button class="btn" id="photoPrintStart" type="button">Continue</button><button class="btn alt" id="photoPrintCancel" type="button">Cancel</button></div></dialog>
-<dialog class="photo-print-dialog" id="photoOrderDialog" aria-labelledby="photoOrderTitle"><div class="photo-print-panel"><div class="account-head"><div><h2 id="photoOrderTitle">Print order details</h2><p>Enter your details before preparing your print sheets.</p></div><button class="auth-close" id="photoOrderClose" type="button" aria-label="Close order form">×</button></div><form id="photoOrderForm"><label class="auth-label" for="printCustomerName">Full name</label><input class="field" id="printCustomerName" name="name" autocomplete="name" required placeholder="Enter your full name"><label class="auth-label" for="printCustomerPhone">Phone number</label><input class="field" id="printCustomerPhone" name="phone" type="tel" autocomplete="tel" required placeholder="e.g. 08012345678"><label class="auth-label" for="printCustomerEmail">Email address</label><input class="field" id="printCustomerEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com"><label class="auth-label" for="printCustomerLocation">Full location / delivery address</label><textarea class="field" id="printCustomerLocation" name="location" required rows="3" placeholder="Street or area, town/city, LGA, state and country"></textarea><button class="btn alt" id="printUseLocation" type="button">Use my current location</button><p class="account-muted" id="printLocationStatus">Allow location permission to fill in a readable address, or type it yourself.</p><div class="account-card"><div class="label">YOUR PRINT REQUEST</div><strong id="printOrderSummary">6 copies · ₦2,000</strong></div><button class="btn" type="submit" id="printOrderSubmit">Submit details &amp; prepare print</button><button class="btn alt" id="printOrderBack" type="button">Back</button></form></div></dialog>
+<dialog class="photo-print-dialog" id="photoOrderDialog" aria-labelledby="photoOrderTitle"><div class="photo-print-panel"><div class="account-head"><div><h2 id="photoOrderTitle">Print order details</h2><p>Enter your details before preparing your print sheets.</p></div><button class="auth-close" id="photoOrderClose" type="button" aria-label="Close order form">×</button></div><form id="photoOrderForm"><label class="auth-label" for="printCustomerName">Full name</label><input class="field" id="printCustomerName" name="name" autocomplete="name" required placeholder="Enter your full name"><label class="auth-label" for="printCustomerPhone">Phone number</label><input class="field" id="printCustomerPhone" name="phone" type="tel" autocomplete="tel" required placeholder="e.g. 08012345678"><label class="auth-label" for="printCustomerEmail">Email address</label><input class="field" id="printCustomerEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com"><label class="auth-label" for="printCustomerLocation">Full location / delivery address</label><textarea class="field" id="printCustomerLocation" name="location" required rows="3" placeholder="Street or area, town/city, LGA, state and country"></textarea><button class="btn alt" id="printUseLocation" type="button">Use my current location</button><p class="account-muted" id="printLocationStatus">Allow location permission to fill in a readable address, or type it yourself.</p><div class="account-card"><div class="label">YOUR PRINT REQUEST</div><strong id="printOrderSummary">6 copies · ₦2,000</strong></div><button class="btn" type="submit" id="printOrderSubmit">Submit details &amp; place order</button><button class="btn alt" id="printOrderBack" type="button">Back</button></form></div></dialog>
 <dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
  <div class="account-panel">
   <div class="account-head"><div><h2 id="accountTitle">My PixelPass</h2><p id="accountEmail"></p></div><button class="auth-close" id="accountClose" type="button" aria-label="Close account">×</button></div>
@@ -691,36 +691,53 @@ function startSavedPhotoPrint(){
 }
 $("printCopiesSelect").addEventListener("change",updatePhotoPrintEstimate);
 $("printUseLocation").onclick=()=>{
- const button=$("printUseLocation");
- if(!navigator.geolocation){$("printLocationStatus").textContent="Location is unavailable. Enter your address manually.";return}
- button.disabled=true;button.textContent="Finding location…";
+ const button=$("printUseLocation"),status=$("printLocationStatus");
+ if(!navigator.geolocation){status.textContent="Location is unavailable in this browser. Enter your address manually.";return}
+ button.disabled=true;button.textContent="Finding location…";status.textContent="Getting your location. This may take a moment.";
+ const lookup=async position=>{
+  const {latitude,longitude,accuracy}=position.coords;
+  const params=new URLSearchParams({format:"jsonv2",lat:String(latitude),lon:String(longitude),zoom:"18",addressdetails:"1","accept-language":"en"});
+  const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+params.toString());
+  if(!response.ok)throw new Error("We couldn't turn your location into an address. Please type your address manually.");
+  const result=await response.json(),a=result.address||{};
+  const parts=[a.house_number&&a.road?a.house_number+" "+a.road:(a.road||a.pedestrian),a.neighbourhood||a.suburb||a.quarter||a.residential,a.city||a.town||a.village||a.county,a.state_district,a.state,a.country].filter((v,i,arr)=>v&&arr.indexOf(v)===i);
+  if(parts.length<3||!a.country)throw new Error("The location service returned an incomplete address. Please type your full address manually.");
+  $("printCustomerLocation").value=parts.join(", ");
+  status.textContent="Address found. Approximate GPS accuracy: "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"unknown")+". Please confirm the address before submitting.";
+ };
  navigator.geolocation.getCurrentPosition(async position=>{
-  try{
-   const {latitude,longitude,accuracy}=position.coords;
-   if(!Number.isFinite(accuracy)||accuracy>100)throw new Error("GPS accuracy is too low. Enter your full address manually.");
-   const params=new URLSearchParams({format:"jsonv2",lat:String(latitude),lon:String(longitude),zoom:"18",addressdetails:"1","accept-language":"en"});
-   const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+params.toString());
-   if(!response.ok)throw new Error("Could not look up the readable address. Enter it manually.");
-   const result=await response.json(),a=result.address||{};
-   const parts=[a.road||a.pedestrian,a.neighbourhood||a.suburb||a.quarter,a.city||a.town||a.village||a.county,a.state_district,a.state,a.country].filter((v,i,arr)=>v&&arr.indexOf(v)===i);
-   if(parts.length<3||!a.country)throw new Error("Not enough address detail was found. Enter the full address manually.");
-   $("printCustomerLocation").value=parts.join(", ");
-   $("printLocationStatus").textContent="Address found. Confirm it is correct.";
-  }catch(error){$("printLocationStatus").textContent=error.message||"Could not find your address."}
+  try{await lookup(position)}catch(error){status.textContent=error.message||"Address lookup failed. Type your address manually."}
   finally{button.disabled=false;button.textContent="Use my current location"}
  },error=>{
-  $("printLocationStatus").textContent=error.code===1?"Location permission denied. Enter your address manually.":"Could not get your location. Enter it manually.";
+  status.textContent=error.code===1?"Location permission denied. You can still type your full address manually.":error.code===3?"Location request timed out. Try again or type your address manually.":"Couldn't get your location. You can still type your address manually.";
   button.disabled=false;button.textContent="Use my current location";
- },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ },{enableHighAccuracy:false,timeout:30000,maximumAge:60000});
 };
 $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDialog").showModal()};
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
-$("photoOrderForm").addEventListener("submit",event=>{
+$("photoOrderForm").addEventListener("submit",async event=>{
  event.preventDefault();
- const location=$("printCustomerLocation").value.trim(),parts=location.replace(/\s+/g," ").split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
- if(parts.length<6){$("printLocationStatus").textContent="Enter a complete readable address with at least 6 words, including street or area, town/city and state.";return}
- $("photoOrderDialog").close();
- prepareSavedPhotoPrint();
+ const name=$("printCustomerName").value.trim(),phone=$("printCustomerPhone").value.trim(),email=$("printCustomerEmail").value.trim(),location=$("printCustomerLocation").value.trim();
+ const words=location.replace(/\\s+/g," ").split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
+ if(words.length<6){$("printLocationStatus").textContent="Please enter a complete address with street or area, city/town and state.";return}
+ if(!name||!phone){alert("Please enter your full name and phone number.");return}
+ const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
+ if(sessionError||!session?.user){alert("Please sign in again before placing your order.");return}
+ const copies=Math.max(1,Number($("printCopiesSelect").value)||1),sheets=Math.ceil(copies/6),total=sheets*2000;
+ const button=$("printOrderSubmit");button.disabled=true;button.textContent="Placing your order…";
+ try{
+  const orderNumber="PP-"+Date.now().toString().slice(-9);
+  const {data,error}=await pixelpassSupabase.from("orders").insert({
+   user_id:session.user.id,order_number:orderNumber,status:"pending",total_amount:total,currency:"NGN",
+   items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:2000,customer_name:name,phone,email:email||null,delivery_address:location}]
+  }).select("id,order_number,status,total_amount,currency,created_at").single();
+  if(error)throw error;
+  $("photoOrderDialog").close();
+  await openAccountDashboard("orders");
+  alert("Your print order "+data.order_number+" has been placed. You can track it in My Account → Orders.");
+ }catch(error){
+  $("printLocationStatus").textContent=error.message||"We couldn't place your order. Please try again.";
+ }finally{button.disabled=false;button.textContent="Submit details & place order"}
 });
 function prepareSavedPhotoPrint(){
  const photo=selectedPrintPhoto,copies=Math.max(1,Number($("printCopiesSelect").value)||1);

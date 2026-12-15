@@ -68,7 +68,7 @@
    <div id="authPrintFields" hidden>
     <p class="auth-message">To prepare your print-ready photo, add a phone number and your order location. Choose “Use my location” to share your current GPS position. PixelPass only requests it when you tap the button.</p>
     <label class="auth-label" for="authPhone">Phone number</label><input class="field" id="authPhone" type="tel" autocomplete="tel" placeholder="Your phone number">
-    <label class="auth-label" for="authLocation">Full order location</label><div class="auth-location-row"><textarea class="field" id="authLocation" rows="3" autocomplete="street-address" placeholder="Enter your full address or use your current location"></textarea><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div><p class="note">Review the detected address before submitting. Location details are looked up from OpenStreetMap; the address may be approximate. © OpenStreetMap contributors.</p>
+    <label class="auth-label" for="authLocation">Full order location</label><div class="auth-location-row"><textarea class="field" id="authLocation" rows="3" autocomplete="street-address" placeholder="Full street/area, city or LGA, state, country"></textarea><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div><p class="note">PixelPass displays the readable address only, not GPS numbers. Check that the detected street/area, city or LGA, state and country are correct before submitting. Map addresses can be approximate. © OpenStreetMap contributors.</p>
    </div>
    <div id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></div>
    <button class="btn" id="authSubmit" type="submit">Create account</button>
@@ -111,7 +111,18 @@ $("studioBtn").onclick=()=>alert("Photo studio discovery and booking will be add
 function setPhotoProgress(percent,stage,caption){const value=Math.max(0,Math.min(100,Math.round(percent)));const wrap=$("photoProgress");if(!wrap)return;wrap.classList.add("show");$("progressPercent").textContent=value+"%";$("progressStage").textContent=stage;$("progressCaption").textContent=caption||"Your photo is being processed on this device.";$("progressFill").style.width=value+"%";$("progressTrack").setAttribute("aria-valuenow",String(value))}
 function loadPhoto(url,blob,method="gallery"){photoSource=method;photoSessionLoggedFor=null;if(photoUrl&&photoUrl.startsWith("blob:"))URL.revokeObjectURL(photoUrl);if(cutoutPreviewUrl){URL.revokeObjectURL(cutoutPreviewUrl);cutoutPreviewUrl=null}processingToken++;photoUrl=url;photoBlob=blob;cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;$("editImg").src=url;$("finalImg").src=url;$("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;$("processingText").classList.remove("error");$("processingText").textContent="Removing the background and creating a transparent PNG…";$("processingText").classList.add("show");setPhotoProgress(3,"Preparing photo…","Your photo is ready for on-device processing.");$("retryBackgroundBtn").hidden=true;$("transparentBtn").disabled=true;$("continueBtn").disabled=true;show("editor");processPhotoToTransparent()}
 $("fileInput").onchange=e=>{const file=e.target.files[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Please choose an image file.");return}loadPhoto(URL.createObjectURL(file),file);e.target.value=""};
-function captureNow(){const video=$("cameraVideo");if(!video.videoWidth)return;const c=$("captureCanvas");const targetRatio=2/3;let cropW=Math.min(video.videoWidth,video.videoHeight*targetRatio);let cropH=cropW/targetRatio;if(cropH>video.videoHeight){cropH=video.videoHeight;cropW=cropH*targetRatio}const sx=(video.videoWidth-cropW)/2;const sy=Math.max(0,Math.min(video.videoHeight-cropH,(video.videoHeight-cropH)*.28));c.width=900;c.height=1350;const ctx=c.getContext("2d");if(cameraFacing==="user"){ctx.translate(c.width,0);ctx.scale(-1,1)}ctx.drawImage(video,sx,sy,cropW,cropH,0,0,c.width,c.height);stopCamera();c.toBlob(blob=>{if(!blob)return;loadPhoto(c.toDataURL("image/jpeg",.96),blob,"camera")}, "image/jpeg",.96)}
+function inspectCapturedFrame(canvas){
+ const sample=document.createElement("canvas");sample.width=240;sample.height=360;const ctx=sample.getContext("2d",{willReadFrequently:true});ctx.drawImage(canvas,0,0,sample.width,sample.height);
+ const {data,width,height}=ctx.getImageData(0,0,sample.width,sample.height);let luminance=0,dark=0,bright=0,lapSum=0,lapSq=0,count=0;const gray=new Float32Array(width*height);
+ for(let i=0,p=0;i<data.length;i+=4,p++){const y=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];gray[p]=y;luminance+=y;if(y<28)dark++;if(y>242)bright++}
+ for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){const p=y*width+x,v=4*gray[p]-gray[p-1]-gray[p+1]-gray[p-width]-gray[p+width];lapSum+=v;lapSq+=v*v;count++}
+ const mean=luminance/(width*height),darkRatio=dark/(width*height),brightRatio=bright/(width*height),sharpness=lapSq/count-(lapSum/count)**2;
+ if(mean<48)return {ok:false,message:"Photo rejected: the image is too dark. Move into brighter, even lighting."};
+ if(mean>215)return {ok:false,message:"Photo rejected: the image is overexposed. Reduce strong light and try again."};
+ if(darkRatio>.22||brightRatio>.22||darkRatio+brightRatio>.30)return {ok:false,message:"Photo rejected: shadows or bright glare are hiding image detail. Adjust the lighting."};
+ if(sharpness<42)return {ok:false,message:"Photo rejected: the image is blurry. Hold the phone steady and clean the camera lens."};return {ok:true};
+}
+function captureNow(){const video=$("cameraVideo");if(!video.videoWidth)return;const c=$("captureCanvas"),targetRatio=2/3;let cropW=Math.min(video.videoWidth,video.videoHeight*targetRatio),cropH=cropW/targetRatio;if(cropH>video.videoHeight){cropH=video.videoHeight;cropW=cropH*targetRatio}const sx=(video.videoWidth-cropW)/2,sy=Math.max(0,Math.min(video.videoHeight-cropH,(video.videoHeight-cropH)*.28));c.width=900;c.height=1350;const ctx=c.getContext("2d");if(cameraFacing==="user"){ctx.translate(c.width,0);ctx.scale(-1,1)}ctx.drawImage(video,sx,sy,cropW,cropH,0,0,c.width,c.height);const quality=inspectCapturedFrame(c);if(!quality.ok){autoBusy=false;autoStableSince=0;autoPoseHistory=[];$("autoStatus").textContent=quality.message;updatePostureMeter("bad","Photo rejected",18);if(autoCaptureTimer){clearTimeout(autoCaptureTimer);autoCaptureTimer=null}return}stopCamera();c.toBlob(blob=>{if(!blob){alert("PixelPass couldn't prepare the photo. Please try again.");return}loadPhoto(c.toDataURL("image/jpeg",.96),blob,"camera")},"image/jpeg",.96)}
 $("capturePhoto").onclick=()=>{if(!cameraStream)return;captureNow()};
 async function startAutoCapture(){
  const status=$("autoStatus"),streamAtStart=cameraStream;
@@ -727,13 +738,17 @@ $("useLocationBtn").onclick=()=>{
     a.postcode,
     a.country
    ].filter((value,index,array)=>value&&array.indexOf(value)===index);
+   if(!Number.isFinite(accuracy)||accuracy>100)throw new Error("GPS accuracy is too low ("+accuracyText+"). Move somewhere with a clearer GPS signal and try again.");
    const address=parts.join(", ")||result.display_name;
-   if(!address)throw new Error("No readable address was returned");
-   $("authLocation").value=address+"\nGPS: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+" (accuracy "+accuracyText+")";
-   setAuthMessage("Address found. Review the full location and GPS details above. They will be submitted with the rest of your form when you continue.");
+   const readableParts=(address||"").split(",").map(part=>part.trim()).filter(Boolean);
+   if(!address||readableParts.length<3||!a.country)throw new Error("The map did not return enough detail to verify this location. Please enter the full address manually.");
+   $("authLocation").value=address;
+   $("authLocation").dataset.locationVerified="true";
+   setAuthMessage("Readable location found: "+address+". Please confirm it is your actual location before submitting.");
   }catch(error){
-   $("authLocation").value="GPS coordinates: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+" (accuracy "+accuracyText+")";
-   setAuthMessage("We couldn't retrieve the street address right now. Your GPS coordinates are shown; add or correct the full address before submitting.",true);
+   $("authLocation").value="";
+   $("authLocation").dataset.locationVerified="false";
+   setAuthMessage(error.message||"We couldn't verify this location. Please enter the complete address manually.",true);
   }finally{
    locationButton.disabled=false;
    locationButton.textContent="Update location";
@@ -746,6 +761,13 @@ $("useLocationBtn").onclick=()=>{
 };
 $("authForm").addEventListener("submit",async event=>{
  event.preventDefault();
+ if(pendingAccountAction==="print"){
+  const location=$("authLocation").value.trim(),parts=location.split(",").map(part=>part.trim()).filter(Boolean);
+  if(!location||/gps|coordinates|latitude|longitude|\\b-?\\d{3,}\\b/i.test(location)||parts.length<3){
+   setAuthMessage("Please enter a complete readable address (street or area, city/LGA, state and country). GPS numbers alone cannot be submitted as your location.",true);
+   $("authLocation").focus();return;
+  }
+ }
  const button=$("authSubmit");button.disabled=true;button.textContent=authMode==="signup"?"Creating account…":"Signing in…";setAuthMessage("");
  try{
   if(signedInUser){

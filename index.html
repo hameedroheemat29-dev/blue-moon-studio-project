@@ -376,7 +376,7 @@ async function processPhotoToTransparent(){
    const pngBlob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
    if(!pngBlob)throw new Error("PixelPass could not create the transparent PNG. Please try again.");
    cutoutCanvas=person;cutoutReady=true;
-   if(signedInUser)savePhotoToLibrary(signedInUser);
+   if(signedInUser)await savePhotoToLibrary(signedInUser);
    if(cutoutPreviewUrl)URL.revokeObjectURL(cutoutPreviewUrl);
    cutoutPreviewUrl=URL.createObjectURL(pngBlob);
    $("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;

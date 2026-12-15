@@ -66,7 +66,7 @@
     <label class="auth-label" for="authPassword">Password</label><input class="field" id="authPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
    </div>
    <div id="authPrintFields" hidden>
-    <p class="auth-message">To prepare your print-ready photo, add a phone number and location. You can enter a location yourself or choose to share your current location.</p>
+    <p class="auth-message">To prepare your print-ready photo, add a phone number and your order location. Choose “Use my location” to share your current GPS position. PixelPass only requests it when you tap the button.</p>
     <label class="auth-label" for="authPhone">Phone number</label><input class="field" id="authPhone" type="tel" autocomplete="tel" placeholder="Your phone number">
     <label class="auth-label" for="authLocation">Location</label><div class="auth-location-row"><input class="field" id="authLocation" autocomplete="street-address" placeholder="Enter your city or area"><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div>
    </div>
@@ -705,14 +705,22 @@ $("loginMode").onclick=()=>updateAuthMode("login");
 $("authDialog").addEventListener("click",e=>{if(e.target===$("authDialog"))closeAccountGate()});
 $("useLocationBtn").onclick=()=>{
  if(!navigator.geolocation){setAuthMessage("Location sharing is not available in this browser. Please enter your location manually.",true);return}
- setAuthMessage("Waiting for your permission to use your current location…");
+ const locationButton=$("useLocationBtn");
+ locationButton.disabled=true;
+ locationButton.textContent="Locating…";
+ setAuthMessage("Requesting permission and finding your current GPS location…");
  navigator.geolocation.getCurrentPosition(position=>{
-  const {latitude,longitude}=position.coords;
-  $("authLocation").value="GPS coordinates: "+latitude.toFixed(5)+", "+longitude.toFixed(5);
-  setAuthMessage("Location added. It will be saved to your profile when you continue.");
+  const {latitude,longitude,accuracy}=position.coords;
+  const accuracyText=Number.isFinite(accuracy)?" (reported accuracy ±"+Math.round(accuracy)+" m)":"";
+  $("authLocation").value="GPS: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+accuracyText;
+  setAuthMessage("Current GPS location added. Review it before continuing; it will be saved with your profile.");
+  locationButton.disabled=false;
+  locationButton.textContent="Update location";
  },error=>{
-  setAuthMessage(error.code===1?"Location permission was not granted. You can type your location instead.":"Could not get your location. Please enter it manually.",true);
- },{enableHighAccuracy:false,timeout:10000,maximumAge:300000});
+  setAuthMessage(error.code===1?"Location permission was not granted. You can type your location instead.":error.code===3?"Getting your location took too long. Try again or enter it manually.":"Could not get your location. Please enter it manually.",true);
+  locationButton.disabled=false;
+  locationButton.textContent="Use my location";
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 };
 $("authForm").addEventListener("submit",async event=>{
  event.preventDefault();

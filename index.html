@@ -41,7 +41,7 @@
 .account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf0f5;font-size:12px}
 .account-row:last-child{border-bottom:0}
 .account-row strong{font-size:12px}
-.account-content .field{margin:5px 0 10px}.profile-avatar-wrap{display:flex;align-items:center;gap:15px;margin:8px 0 18px;padding:14px;background:#f7f8fc;border:1px solid #edf0f5;border-radius:15px}.profile-avatar{width:76px;height:76px;min-width:76px;border-radius:50%;object-fit:cover;background:#e8edf6;border:2px solid #fff;box-shadow:0 2px 10px #263d7518}.profile-avatar-fallback{display:grid;place-items:center;font-size:25px;font-weight:900;color:#38558e}.profile-avatar-copy{min-width:0}.profile-avatar-copy strong{display:block;font-size:13px}.profile-avatar-copy small{display:block;color:#8992a4;font-size:11px;line-height:1.4;margin-top:4px}.profile-upload{margin-top:8px}
+.account-content .field{margin:5px 0 10px}.photo-library-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #edf0f5}.photo-library-thumb{width:64px;height:82px;object-fit:cover;border-radius:9px;background:#eef1f6}.photo-library-meta{min-width:0;flex:1}.photo-library-meta strong{display:block;font-size:12px}.photo-library-meta small{display:block;color:#8992a4;font-size:10px;margin-top:4px}.profile-avatar-wrap{display:flex;align-items:center;gap:15px;margin:8px 0 18px;padding:14px;background:#f7f8fc;border:1px solid #edf0f5;border-radius:15px}.profile-avatar{width:76px;height:76px;min-width:76px;border-radius:50%;object-fit:cover;background:#e8edf6;border:2px solid #fff;box-shadow:0 2px 10px #263d7518}.profile-avatar-fallback{display:grid;place-items:center;font-size:25px;font-weight:900;color:#38558e}.profile-avatar-copy{min-width:0}.profile-avatar-copy strong{display:block;font-size:13px}.profile-avatar-copy small{display:block;color:#8992a4;font-size:11px;line-height:1.4;margin-top:4px}.profile-upload{margin-top:8px}
 .account-empty{text-align:center;padding:30px 15px;color:#7b8598}
 .account-empty b{display:block;color:#263d75;font-size:14px;margin-bottom:7px}
 .account-action{border:0;background:#2d477f;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;min-height:44px;cursor:pointer}
@@ -376,7 +376,7 @@ async function processPhotoToTransparent(){
    const pngBlob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
    if(!pngBlob)throw new Error("PixelPass could not create the transparent PNG. Please try again.");
    cutoutCanvas=person;cutoutReady=true;
-   if(signedInUser)recordPhotoSession(signedInUser);
+   if(signedInUser)savePhotoToLibrary(signedInUser);
    if(cutoutPreviewUrl)URL.revokeObjectURL(cutoutPreviewUrl);
    cutoutPreviewUrl=URL.createObjectURL(pngBlob);
    $("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
@@ -502,13 +502,24 @@ async function savePixelPassProfile(user){
  const {error}=await pixelpassSupabase.from("profiles").upsert(profile,{onConflict:"id"});
  if(error)throw error;
 }
-async function recordPhotoSession(user){
- if(!user||!cutoutReady||photoSessionLoggedFor===user.id)return;
- const {error}=await pixelpassSupabase.from("photo_sessions").insert({
-  user_id:user.id,photo_type:type,background_color:bg.color,capture_method:photoSource
- });
- if(error){console.warn("PixelPass could not save photo history:",error.message);return}
- photoSessionLoggedFor=user.id;
+async function savePhotoToLibrary(user){
+ if(!user||!cutoutReady||photoSessionLoggedFor===user.id)return false;
+ try{
+  const output=makeCompositeCanvas();if(!output)throw new Error("The finished photo is not ready yet.");
+  const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
+  if(!blob)throw new Error("Could not create the saved PNG.");
+  const photoId=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+  const path=user.id+"/"+photoId+".png";
+  const {error:uploadError}=await pixelpassSupabase.storage.from("pixelpass-photos").upload(path,blob,{contentType:"image/png",cacheControl:"3600",upsert:false});
+  if(uploadError)throw uploadError;
+  const {error:rowError}=await pixelpassSupabase.from("photo_sessions").insert({
+   user_id:user.id,photo_type:type,background_color:bg.color,capture_method:photoSource,image_path:path
+  });
+  if(rowError){await pixelpassSupabase.storage.from("pixelpass-photos").remove([path]);throw rowError}
+  photoSessionLoggedFor=user.id;
+  if(accountCache&&Array.isArray(accountCache.photos)){accountCache.photos.unshift({id:photoId,photo_type:type,background_color:bg.color,capture_method:photoSource,image_path:path,created_at:new Date().toISOString()});accountCache.photoCount=(accountCache.photoCount||0)+1}
+  return true;
+ }catch(error){console.warn("PixelPass could not save the photo to My Photos:",error.message);return false}
 }
 function openAuthFromHeader(mode){
  pendingAccountAction=null;signedInUser=null;
@@ -599,14 +610,20 @@ function renderAccountTab(tab){
   });
   card.appendChild(form);host.appendChild(card);
  }else if(tab==="photos"){
-  const card=accountCard("Photo history","A record of each photo you have successfully prepared. Actual photo files remain on your device.");
+  const card=accountCard("My Photos","Your finished passport photos are saved privately to your PixelPass account. Only you can access them.");
   const count=accountElement("div","account-stat",String(accountCache.photoCount??accountCache.photos.length));card.appendChild(count);card.appendChild(accountElement("p","account-muted","Photos prepared with this account"));
-  if(!accountCache.photos.length)card.appendChild(accountElement("div","account-empty","No photo history yet. Your completed photo sessions will appear here."));
+  if(!accountCache.photos.length)card.appendChild(accountElement("div","account-empty","No saved photos yet. Your finished passport photos will appear here after you sign in."));
   accountCache.photos.forEach(photo=>{
-   const row=accountElement("div","account-row");const left=accountElement("div","");
-   left.appendChild(accountElement("strong","",photo.photo_type||"Passport photo"));
-   left.appendChild(accountElement("div","account-muted",new Date(photo.created_at).toLocaleString()));
-   row.appendChild(left);row.appendChild(accountElement("span","account-muted",(photo.background_color||"").toUpperCase()));card.appendChild(row);
+   const row=accountElement("div","photo-library-item");
+   const thumb=accountElement("img","photo-library-thumb");thumb.alt="Saved "+(photo.photo_type||"passport")+" photo";
+   if(photo.signed_url)thumb.src=photo.signed_url;else thumb.src="";
+   const meta=accountElement("div","photo-library-meta");
+   meta.appendChild(accountElement("strong","",photo.photo_type||"Passport photo"));
+   meta.appendChild(accountElement("small","",new Date(photo.created_at).toLocaleString()));
+   meta.appendChild(accountElement("small","",(photo.background_color||"").toUpperCase()));
+   row.appendChild(thumb);row.appendChild(meta);
+   if(photo.signed_url){const download=accountButton("Download",()=>{const a=document.createElement("a");a.href=photo.signed_url;a.download="pixelpass-photo.png";a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()},true);row.appendChild(download)}
+   card.appendChild(row);
   });host.appendChild(card);
  }else if(tab==="orders"){
   const card=accountCard("My orders","Track orders connected to your PixelPass account.");
@@ -638,12 +655,18 @@ async function openAccountDashboard(tab="overview"){
  if(!$("accountDialog").open)$("accountDialog").showModal();
  const [profile,photos,orders,cart]=await Promise.all([
   pixelpassSupabase.from("profiles").select("id,full_name,phone,location,avatar_url").eq("id",signedInUser.id).maybeSingle(),
-  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,created_at",{count:"exact"}).eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
+  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,image_path,created_at",{count:"exact"}).eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
   pixelpassSupabase.from("orders").select("id,order_number,status,total_amount,currency,created_at").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(30),
   pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50)
  ]);
  if(profile.error||photos.error||orders.error||cart.error){$("accountContent").textContent="We couldn't load part of your account. Please refresh and try again.";return}
- accountCache={profile:profile.data||{},photos:photos.data||[],photoCount:photos.count??(photos.data||[]).length,orders:orders.data||[],cart:cart.data||[]};
+ const photoRows=photos.data||[];
+ await Promise.all(photoRows.map(async photo=>{
+  if(!photo.image_path)return;
+  const {data,error}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,3600);
+  if(!error)photo.signed_url=data.signedUrl;
+ }));
+ accountCache={profile:profile.data||{},photos:photoRows,photoCount:photos.count??photoRows.length,orders:orders.data||[],cart:cart.data||[]};
  renderAccountTab(tab);
 }
 $("headerSignup").onclick=()=>openAuthFromHeader("signup");
@@ -668,12 +691,12 @@ async function performAccountAction(action){
 }
 async function completeAccountAction(user){
  await savePixelPassProfile(user);
- await recordPhotoSession(user);
+ const saved=await savePhotoToLibrary(user);
  updateHeaderAuth(user);
  const action=pendingAccountAction;
  pendingAccountAction=null;
  closeAccountGate();
- if(action)performAccountAction(action);
+ if(!saved&&action){alert("Your photo could not be added to My Photos right now. You can still download it, but please try saving again later.");}if(action)performAccountAction(action);
 }
 $("authClose").onclick=closeAccountGate;
 $("authCancel").onclick=closeAccountGate;

@@ -41,7 +41,7 @@
 .account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf0f5;font-size:12px}
 .account-row:last-child{border-bottom:0}
 .account-row strong{font-size:12px}
-.account-content .field{margin:5px 0 10px}.photo-library-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #edf0f5}.photo-library-thumb{width:64px;height:82px;object-fit:cover;border-radius:9px;background:#eef1f6}.photo-library-meta{min-width:0;flex:1}.photo-library-meta strong{display:block;font-size:12px}.photo-library-meta small{display:block;color:#8992a4;font-size:10px;margin-top:4px}.profile-avatar-wrap{display:flex;align-items:center;gap:15px;margin:8px 0 18px;padding:14px;background:#f7f8fc;border:1px solid #edf0f5;border-radius:15px}.profile-avatar{width:76px;height:76px;min-width:76px;border-radius:50%;object-fit:cover;background:#e8edf6;border:2px solid #fff;box-shadow:0 2px 10px #263d7518}.profile-avatar-fallback{display:grid;place-items:center;font-size:25px;font-weight:900;color:#38558e}.profile-avatar-copy{min-width:0}.profile-avatar-copy strong{display:block;font-size:13px}.profile-avatar-copy small{display:block;color:#8992a4;font-size:11px;line-height:1.4;margin-top:4px}.profile-upload{margin-top:8px}
+.account-content .field{margin:5px 0 10px}.photo-library-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #edf0f5}.photo-library-thumb{width:64px;height:82px;object-fit:cover;border-radius:9px;background:#eef1f6}.photo-library-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.photo-library-actions .account-action{padding:9px 10px;min-height:38px;font-size:10px}.photo-view-dialog,.photo-print-dialog{width:min(94vw,460px);max-height:92dvh;overflow:auto;border:0;border-radius:22px;padding:0;color:var(--ink);box-shadow:0 24px 80px #10182745}.photo-view-dialog::backdrop,.photo-print-dialog::backdrop{background:#10182799;backdrop-filter:blur(3px)}.photo-view-panel,.photo-print-panel{padding:20px;background:#f8f9fc}.photo-view-image-wrap{display:grid;place-items:center;background:#e9eef6;border-radius:16px;padding:14px;min-height:260px}.photo-view-image{display:block;max-width:100%;max-height:56dvh;object-fit:contain;background:#fff;box-shadow:0 5px 20px #1d2d5220}.photo-print-preview{display:grid;grid-template-columns:repeat(2,35mm);grid-template-rows:repeat(3,45mm);gap:2mm;justify-content:center;align-content:center;background:#e9eef6;border-radius:14px;padding:14px;max-width:100%;overflow:hidden}.photo-print-preview img{width:35mm;height:45mm;object-fit:cover;background:#fff;border:1px solid #d5dae4}.photo-print-total{font-size:22px;font-weight:900;color:#263d75;margin:5px 0}.photo-library-meta{min-width:0;flex:1}.photo-library-meta strong{display:block;font-size:12px}.photo-library-meta small{display:block;color:#8992a4;font-size:10px;margin-top:4px}.profile-avatar-wrap{display:flex;align-items:center;gap:15px;margin:8px 0 18px;padding:14px;background:#f7f8fc;border:1px solid #edf0f5;border-radius:15px}.profile-avatar{width:76px;height:76px;min-width:76px;border-radius:50%;object-fit:cover;background:#e8edf6;border:2px solid #fff;box-shadow:0 2px 10px #263d7518}.profile-avatar-fallback{display:grid;place-items:center;font-size:25px;font-weight:900;color:#38558e}.profile-avatar-copy{min-width:0}.profile-avatar-copy strong{display:block;font-size:13px}.profile-avatar-copy small{display:block;color:#8992a4;font-size:11px;line-height:1.4;margin-top:4px}.profile-upload{margin-top:8px}
 .account-empty{text-align:center;padding:30px 15px;color:#7b8598}
 .account-empty b{display:block;color:#263d75;font-size:14px;margin-bottom:7px}
 .account-action{border:0;background:#2d477f;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;min-height:44px;cursor:pointer}
@@ -77,7 +77,9 @@
  </div>
 </dialog>
 
-<dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+<dialog class="photo-view-dialog" id="photoViewDialog" aria-labelledby="photoViewTitle"><div class="photo-view-panel"><div class="account-head"><div><h2 id="photoViewTitle">View passport photo</h2><p id="photoViewCaption">Your saved photo</p></div><button class="auth-close" id="photoViewClose" type="button" aria-label="Close photo preview">×</button></div><div class="photo-view-image-wrap"><img class="photo-view-image" id="photoViewImage" alt="Saved passport photo"></div><button class="btn alt" id="photoViewPrintBtn" type="button">Print this photo</button></div></dialog>
+<dialog class="photo-print-dialog" id="photoPrintDialog" aria-labelledby="photoPrintTitle"><div class="photo-print-panel"><div class="account-head"><div><h2 id="photoPrintTitle">Print passport photos</h2><p>Choose how many copies you need.</p></div><button class="auth-close" id="photoPrintClose" type="button" aria-label="Close print options">×</button></div><label class="auth-label" for="printCopiesSelect">Number of copies</label><select class="field" id="printCopiesSelect"><option value="1">1 copy</option><option value="2">2 copies</option><option value="4">4 copies</option><option value="6" selected>6 copies</option><option value="8">8 copies</option><option value="12">12 copies</option><option value="18">18 copies</option><option value="24">24 copies</option><option value="30">30 copies</option></select><p class="account-muted">A 4 × 6-inch sheet fits up to 6 passport photos at 35 × 45 mm each. Larger orders use additional sheets.</p><div class="account-card"><div class="label">ESTIMATED PRINT PRICE</div><div class="photo-print-total" id="photoPrintTotal">₦2,000</div><div class="account-muted" id="photoPrintBreakdown">1 sheet × ₦2,000 · up to 6 copies per sheet</div></div><div class="photo-print-preview" id="photoPrintPreview" aria-label="Print sheet preview"></div><p class="note">Price is PixelPass’s proposed print-service price, not a Nigerian passport application fee. Printer paper size and print quality may vary by shop.</p><button class="btn" id="photoPrintStart" type="button">Continue to print</button><button class="btn alt" id="photoPrintCancel" type="button">Cancel</button></div></dialog>
+<dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle>
  <div class="account-panel">
   <div class="account-head"><div><h2 id="accountTitle">My PixelPass</h2><p id="accountEmail"></p></div><button class="auth-close" id="accountClose" type="button" aria-label="Close account">×</button></div>
   <nav class="account-tabs" aria-label="Account sections">
@@ -633,7 +635,7 @@ function renderAccountTab(tab){
    meta.appendChild(accountElement("small","",new Date(photo.created_at).toLocaleString()));
    meta.appendChild(accountElement("small","",(photo.background_color||"").toUpperCase()));
    row.appendChild(thumb);row.appendChild(meta);
-   if(photo.signed_url){const download=accountButton("Download",()=>{const a=document.createElement("a");a.href=photo.signed_url;a.download="pixelpass-photo.png";a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()},true);row.appendChild(download)}
+   if(photo.signed_url){const actions=accountElement("div","photo-library-actions");actions.appendChild(accountButton("View passport",()=>openSavedPhoto(photo),true));actions.appendChild(accountButton("Print",()=>openPhotoPrintDialog(photo)));actions.appendChild(accountButton("Download",()=>{const a=document.createElement("a");a.href=photo.signed_url;a.download="pixelpass-photo.png";a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()},true));meta.appendChild(actions)}
    card.appendChild(row);
   });host.appendChild(card);
  }else if(tab==="orders"){
@@ -656,6 +658,47 @@ function renderAccountTab(tab){
   host.appendChild(card);
  }
 }
+let selectedPrintPhoto=null;
+function openSavedPhoto(photo){
+ if(!photo?.signed_url){alert("This saved photo is not available right now. Refresh My Photos and try again.");return}
+ $("photoViewImage").src=photo.signed_url;
+ $("photoViewCaption").textContent=(photo.photo_type||"Passport photo")+" · "+new Date(photo.created_at).toLocaleDateString();
+ $("photoViewPrintBtn").onclick=()=>{$("photoViewDialog").close();openPhotoPrintDialog(photo)};
+ $("photoViewDialog").showModal();
+}
+function updatePhotoPrintEstimate(){
+ const copies=Math.max(1,Number($("printCopiesSelect").value)||1),sheets=Math.ceil(copies/6),total=sheets*2000;
+ $("photoPrintTotal").textContent="₦"+total.toLocaleString("en-NG");
+ $("photoPrintBreakdown").textContent=sheets+" sheet"+(sheets===1?"":"s")+" × ₦2,000 · "+copies+" cop"+(copies===1?"y":"ies");
+ const preview=$("photoPrintPreview");preview.replaceChildren();
+ for(let i=0;i<Math.min(copies,6);i++){const img=accountElement("img","");img.alt="Passport print copy "+(i+1);img.src=selectedPrintPhoto?.signed_url||"";preview.appendChild(img)}
+}
+function openPhotoPrintDialog(photo){
+ if(!photo?.signed_url){alert("This saved photo is not available right now. Refresh My Photos and try again.");return}
+ selectedPrintPhoto=photo;$("printCopiesSelect").value="6";updatePhotoPrintEstimate();$("photoPrintDialog").showModal();
+}
+function startSavedPhotoPrint(){
+ const photo=selectedPrintPhoto,copies=Math.max(1,Number($("printCopiesSelect").value)||1);
+ if(!photo?.signed_url){alert("Please select a saved photo first.");return}
+ const printWindow=window.open("","_blank");
+ if(!printWindow){alert("Allow pop-ups for PixelPass to open the print preview.");return}
+ const safeUrl=String(photo.signed_url).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+ const pages=Math.ceil(copies/6);let pageMarkup="";
+ for(let page=0;page<pages;page++){
+  const count=Math.min(6,copies-page*6);let tiles="";
+  for(let i=0;i<count;i++)tiles+='<img src="'+safeUrl+'" alt="Passport photo">';
+  pageMarkup+='<section class="sheet"><div class="tiles">'+tiles+'</div></section>';
+ }
+ printWindow.onload=()=>setTimeout(()=>printWindow.print(),350);
+ printWindow.document.open();
+ printWindow.document.write('<!doctype html><html><head><meta charset="utf-8"><title>PixelPass passport photo prints</title><style>@page{size:4in 6in;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}.sheet{width:4in;height:6in;page-break-after:always;break-after:page;display:flex;align-items:center;justify-content:center;overflow:hidden}.sheet:last-child{page-break-after:auto;break-after:auto}.tiles{display:grid;grid-template-columns:repeat(2,35mm);grid-auto-rows:45mm;gap:2mm;justify-content:center;align-content:center}.tiles img{display:block;width:35mm;height:45mm;object-fit:cover;border:.15mm solid #bbb}@media screen{body{background:#e9eef6}.sheet{margin:18px auto;box-shadow:0 3px 18px #263d7520}}</style></head><body>'+pageMarkup+'</body></html>');
+ printWindow.document.close();$("photoPrintDialog").close();
+}
+$("printCopiesSelect").addEventListener("change",updatePhotoPrintEstimate);
+$("photoPrintStart").onclick=startSavedPhotoPrint;
+$("photoPrintClose").onclick=()=>$("photoPrintDialog").close();
+$("photoPrintCancel").onclick=()=>$("photoPrintDialog").close();
+$("photoViewClose").onclick=()=>$("photoViewDialog").close();
 async function openAccountDashboard(tab="overview"){
  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
  if(error||!session?.user){openAuthFromHeader("login");return}

@@ -72,7 +72,7 @@ export default async function handler(req, res) {
     if (type === "search") {
       const q = String(req.query.q || "").trim();
       if (!q || q.length > 300) return res.status(400).json({ error: "Enter a valid place or address." });
-      const query = /\\bnigeria\\b/i.test(q) ? q : q + ", Nigeria";
+      const query = /\bnigeria\b/i.test(q) ? q : q + ", Nigeria";
 
       try {
         const url = new URL("https://nominatim.openstreetmap.org/search");

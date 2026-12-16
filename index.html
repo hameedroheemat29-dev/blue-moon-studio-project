@@ -961,14 +961,32 @@ async function reverseGeocodeCoordinates(latitude,longitude){
 function getPreciseGpsPosition(){
  return new Promise((resolve,reject)=>{
   if(!navigator.geolocation){reject(new Error("GPS location is unavailable in this browser."));return}
-  navigator.geolocation.getCurrentPosition(position=>{
-   const accuracy=Number(position.coords.accuracy);
-   if(!Number.isFinite(accuracy)||accuracy>100){
-    reject(new Error("Your phone's GPS is only accurate to about "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"an unknown distance")+". Move outdoors or near a window, turn on precise location, then try again. Your typed address has not been changed."));
+  let best=null,watchId=null,finished=false,timer=null;
+  const finish=(position,error)=>{
+   if(finished)return;
+   finished=true;
+   if(timer)clearTimeout(timer);
+   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+   if(position){
+    const accuracy=Number(position.coords.accuracy);
+    if(Number.isFinite(accuracy)&&accuracy<=100){resolve(position);return}
+    reject(new Error("Your phone's GPS accuracy is about "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"unknown")+". Move outdoors or near a window, enable precise location, and try again. Your typed address has not been changed."));
     return;
    }
-   resolve(position);
-  },error=>reject(new Error(error.code===1?"Location permission was denied. Allow precise location access or enter your address manually.":error.code===3?"GPS took too long. Move near a window or outdoors and try again.":"We couldn't get a reliable GPS position. Your typed address has not been changed.")),{enableHighAccuracy:true,timeout:35000,maximumAge:0});
+   reject(error||new Error("We couldn't get a reliable GPS position. Your typed address has not been changed."));
+  };
+  const onError=error=>{
+   if(best&&Number(best.coords.accuracy)<=100)finish(best);
+   else finish(null,new Error(error.code===1?"Location permission was denied. Allow precise location access or enter your address manually.":error.code===3?"GPS took too long. Move outdoors or near a window and try again.":"We couldn't get a reliable GPS position. Your typed address has not been changed."));
+  };
+  try{
+   watchId=navigator.geolocation.watchPosition(position=>{
+    const accuracy=Number(position.coords.accuracy);
+    if(Number.isFinite(accuracy)&&(!best||accuracy<Number(best.coords.accuracy)))best=position;
+    if(Number.isFinite(accuracy)&&accuracy<=35)finish(position);
+   },onError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+   timer=setTimeout(()=>finish(best),9000);
+  }catch(error){finish(null,new Error("Your browser could not start GPS. Please enter your address manually."))}
  });
 }
 function getCurrentReadableGpsAddress(){
@@ -981,10 +999,9 @@ function getCurrentReadableGpsAddress(){
  });
 }
 async function resolveTypedLocation(value){
- const clean=value.trim(),wordCount=clean.split(/[\\s,]+/).filter(Boolean).length;
- if(wordCount<=4){
-  return await getCurrentReadableGpsAddress();
- }
+ const clean=value.trim();
+ if(!clean)throw new Error("Enter your delivery address or use the GPS location button.");
+ // A typed area or landmark must be geocoded as typed. Do not silently replace it with the phone's current GPS position.
  const params=new URLSearchParams({type:"search",q:clean});
  const response=await fetch("/api/geocode?"+params.toString(),{headers:{Accept:"application/json"}});
  const result=await response.json().catch(()=>({}));

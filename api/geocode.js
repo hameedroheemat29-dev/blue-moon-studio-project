@@ -24,10 +24,13 @@ export default async function handler(req, res) {
   };
 
   const readableNominatimAddress = (a) => {
+    const street = a.house_number && (a.road || a.pedestrian) ? a.house_number + " " + (a.road || a.pedestrian) : (a.road || a.pedestrian || a.footway || a.path || a.building);
+    const locality = a.neighbourhood || a.suburb || a.quarter || a.city_district || a.borough || a.residential || a.hamlet || a.village;
+    const town = a.city || a.town || a.municipality || a.county;
     const parts = [
-      a.house_number && a.road ? a.house_number + " " + a.road : (a.road || a.pedestrian || a.footway),
-      a.neighbourhood || a.suburb || a.quarter || a.residential || a.hamlet,
-      a.city || a.town || a.village || a.municipality || a.county,
+      street,
+      locality,
+      town,
       a.state_district,
       a.state,
       a.postcode,

@@ -805,7 +805,7 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   const copies=Math.max(1,Number($("printCopiesSelect").value)||1);
   const sheets=Math.ceil(copies/perSheet),total=sheets*price;
   const gpsLatitude=gpsCoords?.latitude??null,gpsLongitude=gpsCoords?.longitude??null;
-  const snapshot=JSON.stringify({user_id:session.user.id,name,phone:normalizedPhone,email:email||null,location,gpsDetectedAddress,gpsLatitude,gpsLongitude,latitude,longitude,source:deliveryLocationSource,accuracy:deliveryGpsAccuracy,copies,photo: selectedPrintPhoto?.id||null});
+  const snapshot=JSON.stringify({user_id:session.user.id,name,phone:normalizedPhone,email:email||null,enteredLocation,gpsDetectedAddress,gpsLatitude,gpsLongitude,latitude,longitude,source:deliveryLocationSource,accuracy:deliveryGpsAccuracy,copies,photo: selectedPrintPhoto?.id||null});
   let orderId=null;
   if(pendingPrintOrderId&&pendingPrintOrderSnapshot===snapshot){
    orderId=pendingPrintOrderId;
@@ -815,11 +815,11 @@ $("photoOrderForm").addEventListener("submit",async event=>{
    const {data,error}=await pixelpassSupabase.from("orders").insert({
     user_id:session.user.id,order_number:orderNumber,status:"pending_payment",total_amount:total,currency:"NGN",
     customer_name:name,customer_phone:normalizedPhone,customer_email:email||null,
-    delivery_address:location,delivery_latitude:latitude,delivery_longitude:longitude,
+    delivery_address:enteredLocation,customer_entered_address:enteredLocation,delivery_latitude:latitude,delivery_longitude:longitude,
     gps_detected_address:gpsDetectedAddress||null,gps_latitude:gpsLatitude,gps_longitude:gpsLongitude,
     delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy,
     delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),
-    items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:price,photos_per_sheet:perSheet,customer_name:name,phone:normalizedPhone,email:email||null,delivery_address:location,gps_detected_address:gpsDetectedAddress||null,gps_latitude:gpsLatitude,gps_longitude:gpsLongitude,delivery_latitude:latitude,delivery_longitude:longitude,delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy}]
+    items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:price,photos_per_sheet:perSheet,customer_name:name,phone:normalizedPhone,email:email||null,delivery_address:enteredLocation,customer_entered_address:enteredLocation,gps_detected_address:gpsDetectedAddress||null,gps_latitude:gpsLatitude,gps_longitude:gpsLongitude,delivery_latitude:latitude,delivery_longitude:longitude,delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy}]
    }).select("id,order_number,status,total_amount,currency,created_at").single();
    if(error)throw new Error("Your order details could not be saved: "+error.message);
    orderId=data.id;savedOrderNumber=data.order_number;

@@ -17,6 +17,8 @@
 .auth-message{font-size:12px;line-height:1.5;color:#526a9f;background:#edf2fa;border-radius:12px;padding:10px 12px;margin:12px 0}
 .auth-message.error{color:#9b3434;background:#fff0f0}
 .auth-secondary{border:0;background:none;color:#38558e;font-weight:700;padding:12px 4px;cursor:pointer}
+.auth-forgot{display:block;margin:2px 0 8px auto;padding:6px 0;font-size:12px}
+#passwordRecoveryPanel .btn{margin-top:14px}
 .auth-location-row{display:flex;gap:8px;align-items:flex-start}.auth-location-row .field{resize:vertical;min-height:88px;line-height:1.45}.auth-location-row button{flex:0 0 auto}
 .auth-location-row .field{flex:1;min-width:0}
 .auth-location-row button{width:auto;min-height:48px;margin:6px 0;padding:10px 12px;font-size:12px}
@@ -64,6 +66,15 @@
     <div id="authNameWrap"><label class="auth-label" for="authName">Full name</label><input class="field" id="authName" autocomplete="name" placeholder="Your full name"></div>
     <label class="auth-label" for="authEmail">Email address</label><input class="field" id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com">
     <label class="auth-label" for="authPassword">Password</label><input class="field" id="authPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+    <button class="auth-secondary auth-forgot" id="forgotPasswordBtn" type="button" hidden>Forgot password?</button>
+   </div>
+   <div id="passwordRecoveryPanel" hidden>
+    <p class="auth-message">Choose a new password for your PixelPass account.</p>
+    <label class="auth-label" for="recoveryNewPassword">New password</label>
+    <input class="field" id="recoveryNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
+    <label class="auth-label" for="recoveryConfirmPassword">Confirm new password</label>
+    <input class="field" id="recoveryConfirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Enter the new password again">
+    <button class="btn" id="saveNewPasswordBtn" type="button">Save new password</button>
    </div>
    <div id="authPrintFields" hidden>
     <p class="auth-message">To prepare your print-ready photo, add a phone number and your order location. Choose “Use my location” to share your current GPS position. PixelPass only requests it when you tap the button.</p>
@@ -499,6 +510,7 @@ function updateAuthMode(mode){
  $("authName").required=mode==="signup";
  $("authPassword").autocomplete=mode==="signup"?"new-password":"current-password";
  $("authSubmit").textContent=mode==="signup"?"Create account":"Sign in";
+ $("forgotPasswordBtn").hidden=mode!=="login";
  setAuthMessage("");
 }
 async function savePixelPassProfile(user){
@@ -853,6 +865,54 @@ $("authClose").onclick=closeAccountGate;
 $("authCancel").onclick=closeAccountGate;
 $("signupMode").onclick=()=>updateAuthMode("signup");
 $("loginMode").onclick=()=>updateAuthMode("login");
+$("forgotPasswordBtn").onclick=async()=>{
+ const email=$("authEmail").value.trim();
+ if(!email){setAuthMessage("Enter your account email address first.",true);$("authEmail").focus();return}
+ const button=$("forgotPasswordBtn");button.disabled=true;button.textContent="Sending reset link…";
+ try{
+  const {error}=await pixelpassSupabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+  if(error)throw error;
+  setAuthMessage("If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.");
+ }catch(error){setAuthMessage(error.message||"We couldn't send the reset email. Please try again.",true)}
+ finally{button.disabled=false;button.textContent="Forgot password?"}
+};
+$("saveNewPasswordBtn").onclick=async()=>{
+ const password=$("recoveryNewPassword").value,confirm=$("recoveryConfirmPassword").value,button=$("saveNewPasswordBtn");
+ if(password.length<8){setAuthMessage("Your new password must be at least 8 characters.",true);return}
+ if(password!==confirm){setAuthMessage("The two passwords do not match.",true);return}
+ button.disabled=true;button.textContent="Updating password…";
+ try{
+  const {error}=await pixelpassSupabase.auth.updateUser({password});
+  if(error)throw error;
+  $("passwordRecoveryPanel").hidden=true;
+  $("authCredentials").hidden=false;
+  $("authSwitch").hidden=false;
+  $("authSubmit").hidden=false;
+  $("authCancel").hidden=false;
+  $("authTitle").textContent="Password updated";
+  $("authIntro").textContent="Your PixelPass password has been changed. You can now sign in with your new password.";
+  $("authEmail").value=pixelpassSupabase.auth.getUser?$("authEmail").value:"";
+  $("authPassword").value="";
+  updateAuthMode("login");
+  setAuthMessage("Your password has been changed successfully.");
+ }catch(error){setAuthMessage(error.message||"We couldn't update your password. Open the latest reset email and try again.",true)}
+ finally{button.disabled=false;button.textContent="Save new password"}
+};
+pixelpassSupabase.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){
+  signedInUser=session?.user||null;
+  $("authTitle").textContent="Reset your password";
+  $("authIntro").textContent="Create a new password for your PixelPass account.";
+  $("authSwitch").hidden=true;
+  $("authCredentials").hidden=true;
+  $("authPrintFields").hidden=true;
+  $("authSubmit").hidden=true;
+  $("authCancel").hidden=true;
+  $("passwordRecoveryPanel").hidden=false;
+  setAuthMessage("");
+  if(!$("authDialog").open)$("authDialog").showModal();
+ }
+});
 $("authDialog").addEventListener("click",e=>{if(e.target===$("authDialog"))closeAccountGate()});
 $("useLocationBtn").onclick=()=>{
  const locationButton=$("useLocationBtn");

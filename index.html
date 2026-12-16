@@ -783,9 +783,9 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   const phone=$("printCustomerPhone").value.trim();
   const email=$("printCustomerEmail").value.trim();
   let location=$("printCustomerLocation").value.trim();
-  const normalizedPhone=phone.replace(/[\\s().-]/g,"");
+  const normalizedPhone=phone.replace(/[\s().-]/g,"");
   if(!name)throw new Error("Enter your full name.");
-  if(!/^\\+?[0-9]{7,16}$/.test(normalizedPhone))throw new Error("Enter a valid phone number, including the country code if needed.");
+  if(!/^\+?[0-9]{7,16}$/.test(normalizedPhone))throw new Error("Enter a valid phone number, including the country code if needed.");
   if(!location)throw new Error("Enter your delivery address or use the GPS location button.");
   status.textContent="Checking your delivery details…";
   const enteredLocation=location;
@@ -799,7 +799,8 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   const latitude=deliveryCoords?.latitude??null,longitude=deliveryCoords?.longitude??null;
   if((latitude===null)!==(longitude===null))throw new Error("The map coordinates are incomplete. Please use GPS again or reset the map pin.");
   if(latitude!==null&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))))throw new Error("The selected map coordinates are invalid. Please select the location again.");
-  const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
+  const {data:sessionData,error:sessionError}=await pixelpassSupabase.auth.getSession();
+  const session=sessionData?.session;
   if(sessionError||!session?.user)throw new Error("Your sign-in session has expired. Please sign in again before placing the order.");
   status.textContent="Checking print prices…";
   await loadPrintPricing();

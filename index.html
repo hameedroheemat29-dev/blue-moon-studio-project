@@ -774,12 +774,12 @@ $("photoOrderForm").addEventListener("submit",async event=>{
  const name=$("printCustomerName").value.trim(),phone=$("printCustomerPhone").value.trim(),email=$("printCustomerEmail").value.trim();
  let location=$("printCustomerLocation").value.trim();
  if(!location){$("printLocationStatus").textContent="Enter a place name, area or address so we can find it on the map.";return}
- if(!$("confirmDeliveryLocation").checked){$("printLocationStatus").textContent="Please check the address and map pin, then tick the confirmation box before placing your order.";return}
- $("printLocationStatus").textContent="Checking your confirmed delivery details…";
+ $("printLocationStatus").textContent="Checking your delivery details…";
  try{
   location=await resolveTypedLocation(location);
   $("printCustomerLocation").value=location;
  }catch(error){$("printLocationStatus").textContent=error.message||"We couldn't find that place. Add a nearby city or state.";return}
+ if(!$("confirmDeliveryLocation").checked){$("printLocationStatus").textContent="Please review the final address and map pin, then tick the confirmation box before placing your order.";return}
  if(!name||!phone){alert("Please enter your full name and phone number.");return}
  const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
  if(sessionError||!session?.user){alert("Please sign in again before placing your order.");return}

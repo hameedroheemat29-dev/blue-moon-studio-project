@@ -771,44 +771,73 @@ $("printCustomerLocation").addEventListener("change",async()=>{
 });
 $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDialog").showModal()};
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
+let pendingPrintOrderId=null,pendingPrintOrderSnapshot=null;
 $("photoOrderForm").addEventListener("submit",async event=>{
  event.preventDefault();
- const name=$("printCustomerName").value.trim(),phone=$("printCustomerPhone").value.trim(),email=$("printCustomerEmail").value.trim();
- let location=$("printCustomerLocation").value.trim();
- if(!location){$("printLocationStatus").textContent="Enter a place name, area or address so we can find it on the map.";return}
- $("printLocationStatus").textContent="Checking your delivery details…";
+ const button=$("printOrderSubmit"),status=$("printLocationStatus");
+ if(button.disabled)return;
+ button.disabled=true;button.textContent="Saving order…";
+ let savedOrderNumber=null;
  try{
+  const name=$("printCustomerName").value.trim();
+  const phone=$("printCustomerPhone").value.trim();
+  const email=$("printCustomerEmail").value.trim();
+  let location=$("printCustomerLocation").value.trim();
+  const normalizedPhone=phone.replace(/[\\s().-]/g,"");
+  if(!name)throw new Error("Enter your full name.");
+  if(!/^\\+?[0-9]{7,16}$/.test(normalizedPhone))throw new Error("Enter a valid phone number, including the country code if needed.");
+  if(!location)throw new Error("Enter your delivery address or use the GPS location button.");
+  status.textContent="Checking your delivery details…";
   const enteredLocation=location;
   location=await resolveTypedLocation(location);
   if(location!==enteredLocation){
    $("printCustomerLocation").value=location;
    invalidateDeliveryConfirmation();
-   $("printLocationStatus").textContent="We found a more complete address. Please review it and the map pin, then tick the confirmation box again.";
-   return;
+   throw new Error("We found a fuller address. Review it and the map pin, then tick the confirmation box again.");
   }
- }catch(error){$("printLocationStatus").textContent=error.message||"We couldn't find that place. Add a nearby city or state.";return}
- if(!$("confirmDeliveryLocation").checked){$("printLocationStatus").textContent="Please review the final address and map pin, then tick the confirmation box before placing your order.";return}
- if(!name||!phone){alert("Please enter your full name and phone number.");return}
- const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
- if(sessionError||!session?.user){alert("Please sign in again before placing your order.");return}
- await loadPrintPricing();
- const copies=Math.max(1,Number($("printCopiesSelect").value)||1),sheets=Math.ceil(copies/Math.max(1,printPricing.photos_per_sheet)),total=sheets*printPricing.price_per_sheet;
- const button=$("printOrderSubmit");button.disabled=true;button.textContent="Placing your order…";
- try{
-  const orderNumber="PP-"+Date.now().toString().slice(-9);
-  const {data,error}=await pixelpassSupabase.from("orders").insert({
-   user_id:session.user.id,order_number:orderNumber,status:"pending_payment",total_amount:total,currency:"NGN",
-   items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:printPricing.price_per_sheet,photos_per_sheet:printPricing.photos_per_sheet,customer_name:name,phone,email:email||null,delivery_address:location,delivery_latitude:deliveryCoords?.latitude??null,delivery_longitude:deliveryCoords?.longitude??null,delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy}]
-  }).select("id,order_number,status,total_amount,currency,created_at").single();
-  if(error)throw error;
-  const {data:checkout,error:checkoutError}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"initialize",orderId:data.id}});
-  if(checkoutError)throw checkoutError;
-  if(!checkout?.authorization_url)throw new Error(checkout?.error||"Paystack did not return a checkout link.");
+  if(!$("confirmDeliveryLocation").checked)throw new Error("Please review the final address and map pin, then tick the confirmation box before placing your order.");
+  const latitude=deliveryCoords?.latitude??null,longitude=deliveryCoords?.longitude??null;
+  if((latitude===null)!==(longitude===null))throw new Error("The map coordinates are incomplete. Please use GPS again or reset the map pin.");
+  if(latitude!==null&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))))throw new Error("The selected map coordinates are invalid. Please select the location again.");
+  const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
+  if(sessionError||!session?.user)throw new Error("Your sign-in session has expired. Please sign in again before placing the order.");
+  status.textContent="Checking print prices…";
+  await loadPrintPricing();
+  const price=Number(printPricing.price_per_sheet),perSheet=Math.max(1,Number(printPricing.photos_per_sheet)||0);
+  if(!Number.isFinite(price)||price<1||perSheet<1)throw new Error("Print pricing is unavailable. Please try again shortly.");
+  const copies=Math.max(1,Number($("printCopiesSelect").value)||1);
+  const sheets=Math.ceil(copies/perSheet),total=sheets*price;
+  const snapshot=JSON.stringify({user_id:session.user.id,name,phone:normalizedPhone,email:email||null,location,latitude,longitude,source:deliveryLocationSource,accuracy:deliveryGpsAccuracy,copies,photo: selectedPrintPhoto?.id||null});
+  let orderId=null;
+  if(pendingPrintOrderId&&pendingPrintOrderSnapshot===snapshot){
+   orderId=pendingPrintOrderId;
+  }else{
+   status.textContent="Saving your contact and delivery details…";
+   const orderNumber="PP-"+Date.now().toString().slice(-9);
+   const {data,error}=await pixelpassSupabase.from("orders").insert({
+    user_id:session.user.id,order_number:orderNumber,status:"pending_payment",total_amount:total,currency:"NGN",
+    customer_name:name,customer_phone:normalizedPhone,customer_email:email||null,
+    delivery_address:location,delivery_latitude:latitude,delivery_longitude:longitude,
+    delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy,
+    delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),
+    items:[{item_name:"Passport photo printing",photo_session_id:selectedPrintPhoto?.id||null,copies,sheets,unit_sheet_price:price,photos_per_sheet:perSheet,customer_name:name,phone:normalizedPhone,email:email||null,delivery_address:location,delivery_latitude:latitude,delivery_longitude:longitude,delivery_location_confirmed:true,delivery_location_confirmed_at:new Date().toISOString(),delivery_location_source:deliveryLocationSource,delivery_gps_accuracy_m:deliveryGpsAccuracy}]
+   }).select("id,order_number,status,total_amount,currency,created_at").single();
+   if(error)throw new Error("Your order details could not be saved: "+error.message);
+   orderId=data.id;savedOrderNumber=data.order_number;
+   pendingPrintOrderId=orderId;pendingPrintOrderSnapshot=snapshot;
+  }
+  status.textContent="Order saved. Preparing secure payment…";
+  const {data:checkout,error:checkoutError}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"initialize",orderId}});
+  if(checkoutError)throw new Error("Your order "+(savedOrderNumber||"has been saved")+", but payment could not start: "+checkoutError.message+". Please retry the same details; PixelPass will reuse the saved order.");
+  if(!checkout?.authorization_url)throw new Error("Your order "+(savedOrderNumber||"has been saved")+", but Paystack did not return a payment link. Please retry the same details.");
+  pendingPrintOrderId=null;pendingPrintOrderSnapshot=null;
   $("photoOrderDialog").close();
   window.location.assign(checkout.authorization_url);
  }catch(error){
-  $("printLocationStatus").textContent=error.message||"We couldn't place your order. Please try again.";
- }finally{button.disabled=false;button.textContent="Submit details & place order"}
+  status.textContent=error?.message||"We couldn't place your order. Please check your details and try again.";
+ }finally{
+  button.disabled=false;button.textContent="Submit details & place order";
+ }
 });
 function prepareSavedPhotoPrint(){
  const photo=selectedPrintPhoto,copies=Math.max(1,Number($("printCopiesSelect").value)||1);

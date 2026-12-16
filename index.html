@@ -729,7 +729,7 @@ $("printUseLocation").onclick=()=>{
   if(!response.ok)throw new Error("We couldn't turn your location into an address. Please type your address manually.");
   const result=await response.json(),a=result.address||{};
   const parts=[a.house_number&&a.road?a.house_number+" "+a.road:(a.road||a.pedestrian),a.neighbourhood||a.suburb||a.quarter||a.residential,a.city||a.town||a.village||a.county,a.state_district,a.state,a.country].filter((v,i,arr)=>v&&arr.indexOf(v)===i);
-  if(parts.length<3||!a.country)throw new Error("The location service returned an incomplete address. Please type your full address manually.");
+  if(!parts.length||!a.country)throw new Error("The map could not identify this place. Please enter a nearby area, city or state manually.");
   $("printCustomerLocation").value=parts.join(", ");
   status.textContent="Address found. Approximate GPS accuracy: "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"unknown")+". Please confirm the address before submitting.";
  };
@@ -745,9 +745,14 @@ $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDial
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
 $("photoOrderForm").addEventListener("submit",async event=>{
  event.preventDefault();
- const name=$("printCustomerName").value.trim(),phone=$("printCustomerPhone").value.trim(),email=$("printCustomerEmail").value.trim(),location=$("printCustomerLocation").value.trim();
- const words=location.replace(/\\s+/g," ").split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
- if(words.length<6){$("printLocationStatus").textContent="Please enter a complete address with street or area, city/town and state.";return}
+ const name=$("printCustomerName").value.trim(),phone=$("printCustomerPhone").value.trim(),email=$("printCustomerEmail").value.trim();
+ let location=$("printCustomerLocation").value.trim();
+ if(!location){$("printLocationStatus").textContent="Enter a place name, area or address so we can find it on the map.";return}
+ $("printLocationStatus").textContent="Checking your location on the map…";
+ try{
+  location=await resolveTypedLocation(location);
+  $("printCustomerLocation").value=location;
+ }catch(error){$("printLocationStatus").textContent=error.message||"We couldn't find that place. Add a nearby city or state.";return}
  if(!name||!phone){alert("Please enter your full name and phone number.");return}
  const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
  if(sessionError||!session?.user){alert("Please sign in again before placing your order.");return}

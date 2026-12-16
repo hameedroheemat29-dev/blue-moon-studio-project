@@ -41,6 +41,19 @@ export default async function handler(req, res) {
 
   try {
     if (type === "reverse") {
+      const googleKey = process.env.GOOGLE_MAPS_API_KEY;
+      if (googleKey) {
+        try {
+          const googleUrl = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+          googleUrl.search = new URLSearchParams({ latlng: lat + "," + lon, key: googleKey, language: "en", region: "ng" }).toString();
+          const googleResponse = await timeoutFetch(googleUrl);
+          if (googleResponse.ok) {
+            const googleData = await googleResponse.json();
+            const match = googleData.results?.find(item => item.formatted_address);
+            if (googleData.status === "OK" && match) return res.status(200).json({ address: match.formatted_address, lat, lon, source: "google" });
+          }
+        } catch (_) {}
+      }
       const lat = Number(req.query.lat), lon = Number(req.query.lon);
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
         return res.status(400).json({ error: "Valid GPS coordinates are required." });

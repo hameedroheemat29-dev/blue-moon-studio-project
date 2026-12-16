@@ -721,25 +721,19 @@ $("printCopiesSelect").addEventListener("change",updatePhotoPrintEstimate);
 $("printUseLocation").onclick=()=>{
  const button=$("printUseLocation"),status=$("printLocationStatus");
  if(!navigator.geolocation){status.textContent="Location is unavailable in this browser. Enter your address manually.";return}
- button.disabled=true;button.textContent="Finding location…";status.textContent="Getting your location. This may take a moment.";
- const lookup=async position=>{
-  const {latitude,longitude,accuracy}=position.coords;
-  const params=new URLSearchParams({format:"jsonv2",lat:String(latitude),lon:String(longitude),zoom:"18",addressdetails:"1","accept-language":"en"});
-  const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+params.toString());
-  if(!response.ok)throw new Error("We couldn't turn your location into an address. Please type your address manually.");
-  const result=await response.json(),a=result.address||{};
-  const parts=[a.house_number&&a.road?a.house_number+" "+a.road:(a.road||a.pedestrian),a.neighbourhood||a.suburb||a.quarter||a.residential,a.city||a.town||a.village||a.county,a.state_district,a.state,a.country].filter((v,i,arr)=>v&&arr.indexOf(v)===i);
-  if(!parts.length||!a.country)throw new Error("The map could not identify this place. Please enter a nearby area, city or state manually.");
-  $("printCustomerLocation").value=parts.join(", ");
-  status.textContent="Address found. Approximate GPS accuracy: "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"unknown")+". Please confirm the address before submitting.";
- };
+ button.disabled=true;button.textContent="Finding location…";status.textContent="Getting your GPS location and looking up the readable address…";
  navigator.geolocation.getCurrentPosition(async position=>{
-  try{await lookup(position)}catch(error){status.textContent=error.message||"Address lookup failed. Type your address manually."}
-  finally{button.disabled=false;button.textContent="Use my current location"}
+  try{
+   const address=await reverseGeocodeCoordinates(position.coords.latitude,position.coords.longitude);
+   $("printCustomerLocation").value=address;
+   status.textContent="Address found. GPS accuracy: "+(Number.isFinite(position.coords.accuracy)?Math.round(position.coords.accuracy)+" metres":"not reported")+". Please confirm the address before submitting.";
+  }catch(error){
+   status.textContent=error.message||"Address lookup failed. Your typed address has been kept.";
+  }finally{button.disabled=false;button.textContent="Use my current location"}
  },error=>{
-  status.textContent=error.code===1?"Location permission denied. You can still type your full address manually.":error.code===3?"Location request timed out. Try again or type your address manually.":"Couldn't get your location. You can still type your address manually.";
+  status.textContent=error.code===1?"Location permission denied. Allow location access, or keep the address you typed.":error.code===3?"GPS timed out. Try again, or keep the address you typed.":"Couldn't get your GPS position. Your typed address has been kept.";
   button.disabled=false;button.textContent="Use my current location";
- },{enableHighAccuracy:false,timeout:30000,maximumAge:60000});
+ },{enableHighAccuracy:true,timeout:25000,maximumAge:30000});
 };
 $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDialog").showModal()};
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
@@ -879,27 +873,11 @@ $("useLocationBtn").onclick=()=>{
  },{enableHighAccuracy:true,timeout:25000,maximumAge:30000});
 };
 async function reverseGeocodeCoordinates(latitude,longitude){
- let firstError=null;
- try{
-  const params=new URLSearchParams({format:"jsonv2",lat:String(latitude),lon:String(longitude),zoom:"18",addressdetails:"1","accept-language":"en"});
-  const response=await fetch("https://nominatim.openstreetmap.org/reverse?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(9000)});
-  if(!response.ok)throw new Error("Primary map lookup unavailable");
-  const result=await response.json(),a=result.address||{};
-  const parts=[a.house_number&&a.road?a.house_number+" "+a.road:(a.road||a.pedestrian||a.footway),a.neighbourhood||a.suburb||a.quarter||a.residential||a.hamlet,a.city||a.town||a.village||a.municipality||a.county,a.state_district,a.state,a.postcode,a.country].filter((v,i,arr)=>v&&arr.indexOf(v)===i);
-  if(parts.length&&a.country)return parts.join(", ");
-  throw new Error("Primary map did not return a detailed address");
- }catch(error){firstError=error}
- try{
-  const params=new URLSearchParams({location:longitude+","+latitude,forStorage:"false",f:"pjson"});
-  const response=await fetch("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new Error("Backup map lookup unavailable");
-  const result=await response.json(),address=result.address||{};
-  const readable=address.Match_addr||address.LongLabel||[address.Address,address.Neighborhood,address.City,address.Subregion,address.Region,address.Postal,address.CountryCode].filter(Boolean).join(", ");
-  if(readable)return readable;
-  throw new Error("Backup map returned no readable address");
- }catch(error){
-  throw new Error("We couldn't reach the map services just now. Your GPS was received, but address lookup failed. Please try again or keep your typed address.");
- }
+ const params=new URLSearchParams({type:"reverse",lat:String(latitude),lon:String(longitude)});
+ const response=await fetch("/api/geocode?"+params.toString(),{headers:{Accept:"application/json"}});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||!result.address)throw new Error(result.error||"We couldn't turn your GPS position into a readable address. Please try again.");
+ return result.address;
 }
 function getCurrentReadableGpsAddress(){
  return new Promise((resolve,reject)=>{
@@ -914,24 +892,13 @@ async function resolveTypedLocation(value){
  const clean=value.trim(),wordCount=clean.split(/[\\s,]+/).filter(Boolean).length;
  if(wordCount<=4){
   try{return await getCurrentReadableGpsAddress()}
-  catch(error){if(error.message.includes("map couldn't identify"))throw error}
+  catch(error){if(error.message.includes("couldn't turn your GPS"))throw error}
  }
- const query=clean+(/\bnigeria\b/i.test(clean)?"":", Nigeria");
- try{
-  const params=new URLSearchParams({format:"jsonv2",q:query,addressdetails:"1",limit:"1","accept-language":"en","countrycodes":"ng"});
-  const response=await fetch("https://nominatim.openstreetmap.org/search?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(9000)});
-  if(!response.ok)throw new Error("Primary map search unavailable");
-  const matches=await response.json(),match=Array.isArray(matches)?matches[0]:null;
-  if(match?.display_name)return match.display_name;
- }catch(error){}
- try{
-  const params=new URLSearchParams({SingleLine:query,outFields:"Addr_type,Match_addr,LongLabel,Address,Neighborhood,City,Subregion,Region,Postal,CountryCode",maxLocations:"1",f:"pjson"});
-  const response=await fetch("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new Error("Backup map search unavailable");
-  const result=await response.json(),candidate=result.candidates?.[0];
-  if(candidate?.address)return candidate.address;
- }catch(error){}
- throw new Error("We couldn't verify that place on the map right now. Please check your connection and try again, or enter a more complete address.");
+ const params=new URLSearchParams({type:"search",q:clean});
+ const response=await fetch("/api/geocode?"+params.toString(),{headers:{Accept:"application/json"}});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||!result.address)throw new Error(result.error||"We couldn't verify that place. Please check your address and try again.");
+ return result.address;
 }
 $("authForm").addEventListener("submit",async event=>{
  event.preventDefault();

@@ -487,6 +487,11 @@ async function openAccountGate(action) {
  signedInUser=session?.user||null;
  if(signedInUser&&action!=="print"){performAccountAction(action);return}
  pendingAccountAction=action;
+ $("passwordRecoveryPanel").hidden=true;
+ $("authSwitch").hidden=!!signedInUser;
+ $("authSubmit").hidden=false;
+ $("authCancel").hidden=false;
+ $("authTitle").textContent="Your PixelPass account";
  $("authCredentials").hidden=!!signedInUser;
  $("authSwitch").hidden=!!signedInUser;
  ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=!!signedInUser);
@@ -891,7 +896,6 @@ $("saveNewPasswordBtn").onclick=async()=>{
   $("authCancel").hidden=false;
   $("authTitle").textContent="Password updated";
   $("authIntro").textContent="Your PixelPass password has been changed. You can now sign in with your new password.";
-  $("authEmail").value=pixelpassSupabase.auth.getUser?$("authEmail").value:"";
   $("authPassword").value="";
   updateAuthMode("login");
   setAuthMessage("Your password has been changed successfully.");

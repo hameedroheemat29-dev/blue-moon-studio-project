@@ -970,7 +970,7 @@ function getPreciseGpsPosition(){
    if(position){
     const accuracy=Number(position.coords.accuracy);
     if(Number.isFinite(accuracy)&&accuracy<=100){resolve(position);return}
-    reject(new Error("Your phone's GPS accuracy is about "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"unknown")+". Move outdoors or near a window, enable precise location, and try again. Your typed address has not been changed."));
+    reject(new Error("Your phone could only estimate your location within about "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"an unknown distance")+". That is not accurate enough to identify a delivery address. Your full address is safe and has not been changed. Turn on Precise location and try again outdoors, or continue with the address you entered."));
     return;
    }
    reject(error||new Error("We couldn't get a reliable GPS position. Your typed address has not been changed."));
@@ -984,8 +984,9 @@ function getPreciseGpsPosition(){
     const accuracy=Number(position.coords.accuracy);
     if(Number.isFinite(accuracy)&&(!best||accuracy<Number(best.coords.accuracy)))best=position;
     if(Number.isFinite(accuracy)&&accuracy<=35)finish(position);
-   },onError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
-   timer=setTimeout(()=>finish(best),9000);
+   },onError,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+   // Give the phone longer to acquire a proper GPS fix instead of failing on the first coarse network estimate.
+   timer=setTimeout(()=>finish(best),25000);
   }catch(error){finish(null,new Error("Your browser could not start GPS. Please enter your address manually."))}
  });
 }
@@ -1001,7 +1002,10 @@ function getCurrentReadableGpsAddress(){
 async function resolveTypedLocation(value){
  const clean=value.trim();
  if(!clean)throw new Error("Enter your delivery address or use the GPS location button.");
- // A typed area or landmark must be geocoded as typed. Do not silently replace it with the phone's current GPS position.
+ // Preserve a complete, detailed customer-entered address; geocoders can return a less precise nearby match.
+ const words=clean.split(/[\\s,]+/).filter(Boolean);
+ if(words.length>=5)return clean;
+ // Short place names and landmarks can be expanded through the address lookup service.
  const params=new URLSearchParams({type:"search",q:clean});
  const response=await fetch("/api/geocode?"+params.toString(),{headers:{Accept:"application/json"}});
  const result=await response.json().catch(()=>({}));

@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         if (response.ok) {
           const data = await response.json();
           const address = readableNominatimAddress(data.address || {});
-          if (address) return res.status(200).json({ address, source: "openstreetmap" });
+          if (address) return res.status(200).json({ address, lat, lon, source: "openstreetmap" });
         }
       } catch (_) {}
 
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
           const data = await response.json();
           const a = data.address || {};
           const address = a.Match_addr || a.LongLabel || [a.Address, a.Neighborhood, a.City, a.Subregion, a.Region, a.Postal, a.CountryCode].filter(Boolean).join(", ");
-          if (address) return res.status(200).json({ address, source: "arcgis" });
+          if (address) return res.status(200).json({ address, lat: Number(data.location?.y ?? lat), lon: Number(data.location?.x ?? lon), source: "arcgis" });
         }
       } catch (_) {}
 
@@ -83,7 +83,7 @@ export default async function handler(req, res) {
         const response = await timeoutFetch(url);
         if (response.ok) {
           const data = await response.json();
-          if (Array.isArray(data) && data[0]?.display_name) return res.status(200).json({ address: data[0].display_name, source: "openstreetmap" });
+          if (Array.isArray(data) && data[0]?.display_name) return res.status(200).json({ address: data[0].display_name, lat: Number(data[0].lat), lon: Number(data[0].lon), source: "openstreetmap" });
         }
       } catch (_) {}
 
@@ -93,7 +93,7 @@ export default async function handler(req, res) {
         const response = await timeoutFetch(url);
         if (response.ok) {
           const data = await response.json();
-          if (data.candidates?.[0]?.address) return res.status(200).json({ address: data.candidates[0].address, source: "arcgis" });
+          if (data.candidates?.[0]?.address) return res.status(200).json({ address: data.candidates[0].address, lat: Number(data.candidates[0].location?.y), lon: Number(data.candidates[0].location?.x), source: "arcgis" });
         }
       } catch (_) {}
 

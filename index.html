@@ -981,7 +981,7 @@ function initializeDeliveryMap(){
  deliveryMap=L.map("deliveryMap",{zoomControl:true,scrollWheelZoom:false}).setView([8.5,8.0],6);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(deliveryMap);
  deliveryMap.on("click",async event=>{
-  const lat=event.latlng.lat,lng=event.latlng.lng;deliveryLocationSource="map_pin";setDeliveryMapPoint(lat,lng,17);updateDeliveryMapStatus("Map point selected. Looking up the readable address…");
+  const lat=event.latlng.lat,lng=event.latlng.lng;deliveryLocationSource="map_pin";deliveryGpsAccuracy=null;setDeliveryMapPoint(lat,lng,17);updateDeliveryMapStatus("Map point selected. Looking up the readable address…");
   try{const address=await reverseGeocodeCoordinates(lat,lng);$("printCustomerLocation").value=address;updateDeliveryMapStatus("Address updated from the map. Confirm the house number and street.");}
   catch(error){updateDeliveryMapStatus(error.message||"No readable address found here. Enter the street details manually.");}
  });

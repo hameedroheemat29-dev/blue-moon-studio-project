@@ -722,18 +722,18 @@ $("printUseLocation").onclick=()=>{
  const button=$("printUseLocation"),status=$("printLocationStatus");
  if(!navigator.geolocation){status.textContent="Location is unavailable in this browser. Enter your address manually.";return}
  button.disabled=true;button.textContent="Finding location…";status.textContent="Getting your GPS location and looking up the readable address…";
- navigator.geolocation.getCurrentPosition(async position=>{
+ getPreciseGpsPosition().then(async position=>{
   try{
    const address=await reverseGeocodeCoordinates(position.coords.latitude,position.coords.longitude);
    $("printCustomerLocation").value=address;
-   status.textContent="Address found. GPS accuracy: "+(Number.isFinite(position.coords.accuracy)?Math.round(position.coords.accuracy)+" metres":"not reported")+". Please confirm the address before submitting.";
+   status.textContent="GPS accuracy is about "+Math.round(position.coords.accuracy)+" metres. Address found: "+address+". Confirm it is correct before submitting.";
   }catch(error){
    status.textContent=error.message||"Address lookup failed. Your typed address has been kept.";
   }finally{button.disabled=false;button.textContent="Use my current location"}
- },error=>{
-  status.textContent=error.code===1?"Location permission denied. Allow location access, or keep the address you typed.":error.code===3?"GPS timed out. Try again, or keep the address you typed.":"Couldn't get your GPS position. Your typed address has been kept.";
+ }).catch(error=>{
+  status.textContent=error.message||"Couldn't get a reliable GPS position. Your typed address has been kept.";
   button.disabled=false;button.textContent="Use my current location";
- },{enableHighAccuracy:true,timeout:25000,maximumAge:30000});
+ });
 };
 $("printOrderBack").onclick=()=>{$("photoOrderDialog").close();$("photoPrintDialog").showModal()};
 $("photoOrderClose").onclick=()=>$("photoOrderDialog").close();
@@ -859,18 +859,18 @@ $("useLocationBtn").onclick=()=>{
  if(!navigator.geolocation){setAuthMessage("Location sharing is not available in this browser. Please enter your address manually.",true);return}
  locationButton.disabled=true;locationButton.textContent="Locating…";
  setAuthMessage("Requesting GPS permission and finding your readable address…");
- navigator.geolocation.getCurrentPosition(async position=>{
+ getPreciseGpsPosition().then(async position=>{
   try{
    const address=await reverseGeocodeCoordinates(position.coords.latitude,position.coords.longitude);
    $("authLocation").value=address;
    $("authLocation").dataset.locationVerified="true";
-   setAuthMessage("Readable location found: "+address+". Confirm it is correct before submitting.");
+   setAuthMessage("GPS accuracy is about "+Math.round(position.coords.accuracy)+" metres. Address found: "+address+". Confirm it is correct before submitting.");
   }catch(error){setAuthMessage(error.message||"Address lookup failed. You can keep or type your address manually.",true)}
   finally{locationButton.disabled=false;locationButton.textContent="Update location"}
- },error=>{
-  setAuthMessage(error.code===1?"Location permission was not granted. You can type your address instead.":error.code===3?"GPS took too long. Try again or type your address.":"Could not get your GPS position. Please type your address.",true);
+ }).catch(error=>{
+  setAuthMessage(error.message||"Could not get a reliable GPS position. Please type your address.",true);
   locationButton.disabled=false;locationButton.textContent="Use my location";
- },{enableHighAccuracy:true,timeout:25000,maximumAge:30000});
+ });
 };
 async function reverseGeocodeCoordinates(latitude,longitude){
  const params=new URLSearchParams({type:"reverse",lat:String(latitude),lon:String(longitude)});
@@ -879,20 +879,32 @@ async function reverseGeocodeCoordinates(latitude,longitude){
  if(!response.ok||!result.address)throw new Error(result.error||"We couldn't turn your GPS position into a readable address. Please try again.");
  return result.address;
 }
+function getPreciseGpsPosition(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation){reject(new Error("GPS location is unavailable in this browser."));return}
+  navigator.geolocation.getCurrentPosition(position=>{
+   const accuracy=Number(position.coords.accuracy);
+   if(!Number.isFinite(accuracy)||accuracy>100){
+    reject(new Error("Your phone's GPS is only accurate to about "+(Number.isFinite(accuracy)?Math.round(accuracy)+" metres":"an unknown distance")+". Move outdoors or near a window, turn on precise location, then try again. Your typed address has not been changed."));
+    return;
+   }
+   resolve(position);
+  },error=>reject(new Error(error.code===1?"Location permission was denied. Allow precise location access or enter your address manually.":error.code===3?"GPS took too long. Move near a window or outdoors and try again.":"We couldn't get a reliable GPS position. Your typed address has not been changed.")),{enableHighAccuracy:true,timeout:35000,maximumAge:0});
+ });
+}
 function getCurrentReadableGpsAddress(){
  return new Promise((resolve,reject)=>{
   if(!navigator.geolocation){reject(new Error("GPS location is unavailable in this browser."));return}
-  navigator.geolocation.getCurrentPosition(async position=>{
+  getPreciseGpsPosition().then(async position=>{
    try{resolve(await reverseGeocodeCoordinates(position.coords.latitude,position.coords.longitude))}
    catch(error){reject(error)}
-  },error=>reject(new Error(error.code===1?"Location permission was denied. Allow location access or enter a longer address.":error.code===3?"GPS took too long to respond. Try again or enter a longer address.":"We couldn't read your GPS location. Enter a longer address.")),{enableHighAccuracy:true,timeout:25000,maximumAge:30000});
+  }).catch(reject);
  });
 }
 async function resolveTypedLocation(value){
  const clean=value.trim(),wordCount=clean.split(/[\\s,]+/).filter(Boolean).length;
  if(wordCount<=4){
-  try{return await getCurrentReadableGpsAddress()}
-  catch(error){if(error.message.includes("couldn't turn your GPS"))throw error}
+  return await getCurrentReadableGpsAddress();
  }
  const params=new URLSearchParams({type:"search",q:clean});
  const response=await fetch("/api/geocode?"+params.toString(),{headers:{Accept:"application/json"}});

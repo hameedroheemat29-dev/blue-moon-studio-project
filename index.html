@@ -740,16 +740,18 @@ $("printCopiesSelect").addEventListener("change",updatePhotoPrintEstimate);
 $("printUseLocation").onclick=()=>{
  const button=$("printUseLocation"),status=$("printLocationStatus");
  if(!navigator.geolocation){status.textContent="Location is unavailable in this browser. Enter your address manually.";return}
- button.disabled=true;button.textContent="Finding location…";status.textContent="Getting your GPS location and looking up the readable address…";
+ button.disabled=true;button.textContent="Finding location…";status.textContent="Getting coordinates directly from your phone…";
  getPreciseGpsPosition().then(async position=>{
+  const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
+  deliveryGpsAccuracy=Number(position.coords.accuracy)||null;deliveryLocationSource="gps";
+  setDeliveryMapPoint(latitude,longitude,17);
+  status.textContent="Phone GPS: "+latitude.toFixed(6)+", "+longitude.toFixed(6)+" · accuracy about "+Math.round(position.coords.accuracy)+" m. Looking up the street address…";
   try{
-   const address=await reverseGeocodeCoordinates(position.coords.latitude,position.coords.longitude);
+   const address=await reverseGeocodeCoordinates(latitude,longitude);
    $("printCustomerLocation").value=address;
-   deliveryGpsAccuracy=Number(position.coords.accuracy)||null;deliveryLocationSource="gps";
-   setDeliveryMapPoint(position.coords.latitude,position.coords.longitude,17);
-   status.textContent="GPS accuracy is about "+Math.round(position.coords.accuracy)+" metres. Check the pin and confirm the address before submitting.";
+   status.textContent="GPS coordinates received (±"+Math.round(position.coords.accuracy)+" m). Check the address and pin, then confirm before submitting.";
   }catch(error){
-   status.textContent=error.message||"Address lookup failed. Your typed address has been kept.";
+   status.textContent="Your phone coordinates were received and the map pin is set, but no readable address was returned. Type the street address, check the pin, and confirm it before submitting.";
   }finally{button.disabled=false;button.textContent="Use my current location"}
  }).catch(error=>{
   status.textContent=error.message||"Couldn't get a reliable GPS position. Your typed address has been kept.";
@@ -757,13 +759,13 @@ $("printUseLocation").onclick=()=>{
  });
 };
 $("deliveryMapLocate").onclick=()=>$("printUseLocation").click();
-$("deliveryMapReset").onclick=()=>{deliveryCoords=null;deliveryLocationSource="manual";deliveryGpsAccuracy=null;if(deliveryMarker&&deliveryMap){deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;}if(deliveryMap)deliveryMap.setView([8.5,8.0],6);updateDeliveryMapStatus("Pin cleared. Use GPS or tap the map to select a position.");};
-$("printCustomerLocation").addEventListener("input",()=>{const c=$("confirmDeliveryLocation");if(c)c.checked=false;deliveryLocationSource="manual";});
+$("deliveryMapReset").onclick=()=>{deliveryCoords=null;deliveryLocationSource="manual";deliveryGpsAccuracy=null;invalidateDeliveryConfirmation();if(deliveryMarker&&deliveryMap){deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;}if(deliveryMap)deliveryMap.setView([8.5,8.0],6);updateDeliveryMapStatus("Pin cleared. Use GPS or tap the map to select a position.");};
+$("printCustomerLocation").addEventListener("input",()=>{if(deliveryMapLookupTimer)clearTimeout(deliveryMapLookupTimer);deliveryCoords=null;deliveryLocationSource="manual";deliveryGpsAccuracy=null;invalidateDeliveryConfirmation();if(deliveryMarker&&deliveryMap){deliveryMap.removeLayer(deliveryMarker);deliveryMarker=null;}if(deliveryMap)deliveryMap.setView([8.5,8.0],6);});
 $("printCustomerLocation").addEventListener("change",async()=>{
  const value=$("printCustomerLocation").value.trim();if(!value)return;
  if(deliveryMapLookupTimer)clearTimeout(deliveryMapLookupTimer);
  deliveryMapLookupTimer=setTimeout(async()=>{
-  try{const response=await fetch("/api/geocode?"+new URLSearchParams({type:"search",q:value}),{headers:{Accept:"application/json"}});const result=await response.json();if(response.ok&&Number.isFinite(Number(result.lat))&&Number.isFinite(Number(result.lon))){setDeliveryMapPoint(Number(result.lat),Number(result.lon),16);updateDeliveryMapStatus("Approximate address match shown. Move the pin to your exact building or entrance.");}}
+  try{const response=await fetch("/api/geocode?"+new URLSearchParams({type:"search",q:value}),{headers:{Accept:"application/json"}});const result=await response.json();if($("printCustomerLocation").value.trim()!==value)return;if(response.ok&&Number.isFinite(Number(result.lat))&&Number.isFinite(Number(result.lon))){setDeliveryMapPoint(Number(result.lat),Number(result.lon),16);updateDeliveryMapStatus("Approximate address match shown. Move the pin to your exact building or entrance.");}}
   catch(_){}
  },350);
 });
@@ -776,8 +778,14 @@ $("photoOrderForm").addEventListener("submit",async event=>{
  if(!location){$("printLocationStatus").textContent="Enter a place name, area or address so we can find it on the map.";return}
  $("printLocationStatus").textContent="Checking your delivery details…";
  try{
+  const enteredLocation=location;
   location=await resolveTypedLocation(location);
-  $("printCustomerLocation").value=location;
+  if(location!==enteredLocation){
+   $("printCustomerLocation").value=location;
+   invalidateDeliveryConfirmation();
+   $("printLocationStatus").textContent="We found a more complete address. Please review it and the map pin, then tick the confirmation box again.";
+   return;
+  }
  }catch(error){$("printLocationStatus").textContent=error.message||"We couldn't find that place. Add a nearby city or state.";return}
  if(!$("confirmDeliveryLocation").checked){$("printLocationStatus").textContent="Please review the final address and map pin, then tick the confirmation box before placing your order.";return}
  if(!name||!phone){alert("Please enter your full name and phone number.");return}
@@ -967,6 +975,7 @@ $("useLocationBtn").onclick=()=>{
 };
 let deliveryMap=null,deliveryMarker=null,deliveryCoords=null,deliveryMapReady=false,deliveryMapLookupTimer=null,deliveryGpsAccuracy=null,deliveryLocationSource="manual";
 function updateDeliveryMapStatus(message){const el=$("deliveryMapStatus");if(el)el.textContent=message}
+function invalidateDeliveryConfirmation(){const checkbox=$("confirmDeliveryLocation");if(checkbox)checkbox.checked=false}
 function initializeDeliveryMap(){
  if(deliveryMapReady||!window.L||!$("deliveryMap"))return;
  deliveryMap=L.map("deliveryMap",{zoomControl:true,scrollWheelZoom:false}).setView([8.5,8.0],6);
@@ -982,10 +991,11 @@ function setDeliveryMapPoint(latitude,longitude,zoom=17){
  const lat=Number(latitude),lon=Number(longitude);
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
  deliveryCoords={latitude:lat,longitude:lon};
+ invalidateDeliveryConfirmation();
  if(!deliveryMap){initializeDeliveryMap();if(!deliveryMap)return}
  const point=[lat,lon];
  if(!deliveryMarker){deliveryMarker=L.marker(point,{draggable:true}).addTo(deliveryMap);deliveryMarker.on("dragend",async()=>{
-  const p=deliveryMarker.getLatLng();deliveryCoords={latitude:p.lat,longitude:p.lng};deliveryLocationSource="map_pin";updateDeliveryMapStatus("Pin moved. Looking up the address…");
+  const p=deliveryMarker.getLatLng();deliveryCoords={latitude:p.lat,longitude:p.lng};deliveryLocationSource="map_pin";deliveryGpsAccuracy=null;invalidateDeliveryConfirmation();updateDeliveryMapStatus("Pin moved. Looking up the address…");
   try{const address=await reverseGeocodeCoordinates(p.lat,p.lng);$("printCustomerLocation").value=address;updateDeliveryMapStatus("Address updated from the pin. Check the street and house number before ordering.");}
   catch(error){updateDeliveryMapStatus(error.message||"Address lookup failed. Please type the address.");}
  });}else deliveryMarker.setLatLng(point);

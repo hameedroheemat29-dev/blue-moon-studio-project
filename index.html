@@ -850,9 +850,20 @@ function renderAccountTab(tab){
     customerPhotos.replaceChildren();
     try{
      if(!order.user_id)throw new Error("This order is not linked to a customer account.");
-     const {data:photoRows,error:photoError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").eq("user_id",order.user_id).order("created_at",{ascending:false}).limit(30);
-     if(photoError)throw photoError;
-     if(!photoRows?.length){customerPhotos.appendChild(accountElement("p","account-muted","No passport photos have been saved to this customer's account yet."));return}
+     const {data:batchLinks,error:batchLinkError}=await pixelpassSupabase.from("pixelpass_print_batch_items").select("photo_session_id").eq("order_id",order.id);
+     if(batchLinkError)throw batchLinkError;
+     const linkedPhotoIds=[...new Set((batchLinks||[]).map(link=>link.photo_session_id).filter(Boolean))];
+     let photoRows=[];
+     if(linkedPhotoIds.length){
+      const {data:linkedRows,error:linkedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").in("id",linkedPhotoIds).order("created_at",{ascending:false});
+      if(linkedError)throw linkedError;
+      photoRows=linkedRows||[];
+     }else{
+      const {data:savedRows,error:savedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").eq("user_id",order.user_id).order("created_at",{ascending:false}).limit(30);
+      if(savedError)throw savedError;
+      photoRows=savedRows||[];
+     }
+     if(!photoRows.length){customerPhotos.appendChild(accountElement("p","account-muted","No passport photos have been saved to this customer's account yet."));return}
      for(const photo of photoRows){
       if(!photo.image_path)continue;
       const {data:signed,error:signedError}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,900);

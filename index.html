@@ -49,7 +49,7 @@
 .account-action{border:0;background:#2d477f;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800;min-height:44px;cursor:pointer}
 .account-action.secondary{background:#eef2fa;color:#314a7e}
 @media(max-width:380px){.top-auth button{padding:8px;font-size:10px}.account-panel{padding:14px}}
-</style></head><body><main class="app"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" class="primary" id="accountButton">My account</button></div></header>
+ .admin-order-card{border:1px solid var(--line);border-radius:14px;background:#fff;margin:10px 0;overflow:hidden}.admin-order-summary{padding:14px;cursor:pointer;list-style:none}.admin-order-summary::-webkit-details-marker{display:none}.admin-order-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.admin-order-heading strong{font-size:13px;overflow-wrap:anywhere}.admin-order-heading .account-muted{text-align:right;font-size:11px}.admin-order-body{padding:0 14px 14px}.admin-order-detail-row{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid #eef0f5;font-size:12px}.admin-order-detail-row span,.admin-order-detail-row strong{flex:1}.admin-order-detail-row strong{text-align:right;overflow-wrap:anywhere;font-weight:650}</style></head><body><main class="app"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
 <button class="action" id="galleryBtn"><span class="ico">🖼️</span><span class="copy"><strong>Choose from gallery</strong><small>Upload a photo already on your device</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -688,9 +688,61 @@ function renderAccountTab(tab){
   });
   card.append(priceLabel,priceInput,copiesLabel,copiesInput,save);
   card.appendChild(accountElement("p","account-muted","Customers can view the active price when choosing print copies. Their accounts cannot edit this setting."));host.appendChild(card);
-  const ordersCard=accountCard("Recent customer orders","Orders across PixelPass accounts.");
-  if(!accountCache.orders.length)ordersCard.appendChild(accountElement("p","account-muted","No orders have been placed yet."));
-  accountCache.orders.slice(0,20).forEach(order=>{const row=accountElement("div","account-row");row.appendChild(accountElement("strong","",order.order_number));row.appendChild(accountElement("span","account-muted",order.status+" · ₦"+Number(order.total_amount||0).toLocaleString("en-NG")));ordersCard.appendChild(row)});
+  const ordersCard=accountCard("Order Management","View customer contact details, delivery addresses, GPS coordinates, print quantities and payment information. The newest 100 orders are shown.");
+  ordersCard.appendChild(accountElement("p","account-muted",accountCache.orders.length+" order(s) loaded"));
+  if(!accountCache.orders.length)ordersCard.appendChild(accountElement("p","account-muted","No customer orders have been placed yet."));
+  const statusOptions=[["pending_payment","Awaiting payment"],["paid","Paid"],["processing","Processing"],["ready_for_dispatch","Ready for dispatch"],["completed","Completed"],["cancelled","Cancelled"],["failed","Failed"]];
+  accountCache.orders.forEach(order=>{
+   const orderCard=accountElement("details","admin-order-card");
+   const summary=accountElement("summary","admin-order-summary");
+   const heading=accountElement("div","admin-order-heading");
+   heading.appendChild(accountElement("strong","",order.order_number||"Order"));
+   heading.appendChild(accountElement("span","account-muted",(order.status||"unknown")+" · ₦"+Number(order.total_amount||0).toLocaleString("en-NG")));
+   summary.appendChild(heading);orderCard.appendChild(summary);
+   const body=accountElement("div","admin-order-body");
+   const item=Array.isArray(order.items)?(order.items[0]||{}):(order.items||{});
+   const addDetail=(label,value)=>{
+    const line=accountElement("div","admin-order-detail-row");
+    line.appendChild(accountElement("span","account-muted",label));
+    line.appendChild(accountElement("strong","",value===null||value===undefined||value===""?"Not provided":String(value)));
+    body.appendChild(line);
+   };
+   addDetail("Customer",order.customer_name);
+   addDetail("Phone",order.customer_phone);
+   addDetail("Email",order.customer_email);
+   addDetail("Customer-entered address",order.customer_entered_address||order.delivery_address);
+   addDetail("GPS-detected address",order.gps_detected_address);
+   addDetail("Delivery pin latitude",order.delivery_latitude);
+   addDetail("Delivery pin longitude",order.delivery_longitude);
+   addDetail("Raw GPS latitude",order.gps_latitude);
+   addDetail("Raw GPS longitude",order.gps_longitude);
+   addDetail("GPS accuracy (metres)",order.delivery_gps_accuracy_m);
+   addDetail("Location source",order.delivery_location_source);
+   addDetail("Passport copies",item.copies);
+   addDetail("A4 sheets",item.sheets);
+   addDetail("Photos per sheet",item.photos_per_sheet);
+   addDetail("Payment channel",order.payment_channel);
+   addDetail("Payment reference",order.payment_reference);
+   addDetail("Paid at",order.paid_at?new Date(order.paid_at).toLocaleString():"Not paid/confirmed");
+   addDetail("Order date",order.created_at?new Date(order.created_at).toLocaleString():"Unknown");
+   const statusLabel=accountElement("label","auth-label","Update order status");
+   const statusSelect=accountElement("select","field");
+   statusOptions.forEach(([value,label])=>{const option=accountElement("option","",label);option.value=value;statusSelect.appendChild(option)});
+   if(!statusOptions.some(([value])=>value===order.status)){const option=accountElement("option","",order.status||"Unknown");option.value=order.status||"";statusSelect.appendChild(option)}
+   statusSelect.value=order.status||"pending_payment";
+   const saveStatus=accountButton("Save status",async()=>{
+    saveStatus.disabled=true;saveStatus.textContent="Saving…";
+    const nextStatus=statusSelect.value;
+    const {error}=await pixelpassSupabase.from("orders").update({status:nextStatus}).eq("id",order.id);
+    if(error){alert("Could not update order status: "+error.message);saveStatus.disabled=false;saveStatus.textContent="Save status";return}
+    order.status=nextStatus;
+    heading.children[1].textContent=nextStatus+" · ₦"+Number(order.total_amount||0).toLocaleString("en-NG");
+    saveStatus.textContent="Saved";
+    window.setTimeout(()=>{saveStatus.disabled=false;saveStatus.textContent="Save status"},1200);
+   });
+   body.append(statusLabel,statusSelect,saveStatus);
+   orderCard.appendChild(body);ordersCard.appendChild(orderCard);
+  });
   host.appendChild(ordersCard);
  }else if(tab==="settings"){
   const card=accountCard("Account settings","Manage your PixelPass sign-in session.");
@@ -870,7 +922,7 @@ async function openAccountDashboard(tab="overview"){
  const [profile,photos,orders,cart,admin,pricing]=await Promise.all([
   pixelpassSupabase.from("profiles").select("id,full_name,phone,location,avatar_url").eq("id",signedInUser.id).maybeSingle(),
   pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,image_path,created_at",{count:"exact"}).eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
-  pixelpassSupabase.from("orders").select("id,order_number,status,total_amount,currency,created_at").order("created_at",{ascending:false}).limit(100),
+  pixelpassSupabase.from("orders").select("id,user_id,order_number,status,total_amount,currency,created_at,customer_name,customer_phone,customer_email,delivery_address,customer_entered_address,gps_detected_address,delivery_latitude,delivery_longitude,gps_latitude,gps_longitude,delivery_location_source,delivery_gps_accuracy_m,delivery_location_confirmed,payment_reference,paid_at,payment_channel,items").order("created_at",{ascending:false}).limit(100),
   pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50),
   pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",signedInUser.id).maybeSingle(),
   pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency").eq("id",1).maybeSingle()

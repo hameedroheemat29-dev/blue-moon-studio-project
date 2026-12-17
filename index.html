@@ -744,11 +744,16 @@ function renderAccountTab(tab){
    orderCard.appendChild(body);ordersCard.appendChild(orderCard);
   });
 
-  const batchCard=accountCard("Automatic print batches","Paid passport orders are automatically queued in date order and arranged into batches of up to 32 photos. Each batch keeps every photo linked to its customer and order.");
+  const batchCard=accountCard("Automatic print batches","Choose a scheduling algorithm for paid passport orders. Each A4 batch holds up to 32 photos and keeps every photo linked to its customer and order.");
+  const methodLabel=accountElement("label","auth-label","Scheduling algorithm");
+  const methodSelect=accountElement("select","field");
+  [["FCFS","FCFS — First Come, First Served"],["LCFS","LCFS — Last Come, First Served"],["ROUND_ROBIN","Round Robin — share slots across orders"],["SHORTEST_DURATION","Shortest Duration — fewest copies first"]].forEach(([value,label])=>{const option=accountElement("option","",label);option.value=value;methodSelect.appendChild(option)});
+  methodSelect.value="FCFS";
+  batchCard.append(methodLabel,methodSelect);
   const batchActions=accountElement("div","account-row");
   const createBatch=accountButton("Create next batch (up to 32 photos)",async()=>{
    createBatch.disabled=true;createBatch.textContent="Arranging photos…";
-   const {data,error}=await pixelpassSupabase.rpc("pixelpass_create_print_batch");
+   const {data,error}=await pixelpassSupabase.rpc("pixelpass_create_print_batch",{p_method:methodSelect.value});
    if(error){alert("Could not create print batch: "+error.message);createBatch.disabled=false;createBatch.textContent="Create next batch (up to 32 photos)";return}
    if(!data){alert("There are no unbatched paid passport photos waiting.");createBatch.disabled=false;createBatch.textContent="Create next batch (up to 32 photos)";return}
    alert("Print batch created. Refreshing the batch list.");
@@ -766,7 +771,7 @@ function renderAccountTab(tab){
     const summary=accountElement("summary","admin-order-summary");
     const heading=accountElement("div","admin-order-heading");
     heading.appendChild(accountElement("strong","","Batch B"+batch.batch_number));
-    heading.appendChild(accountElement("span","account-muted",batch.photo_count+"/32 photos · "+batch.status));
+    heading.appendChild(accountElement("span","account-muted",batch.photo_count+"/32 photos · "+batch.status+" · "+(batch.scheduling_method||"FCFS")));
     summary.appendChild(heading);section.appendChild(summary);
     const content=accountElement("div","admin-order-body");
     const {data:rows,error:rowsError}=await pixelpassSupabase.from("pixelpass_print_batch_items").select("id,slot_number,copy_number,order_id,photo_session_id,orders(order_number,customer_name,customer_phone),photo_sessions(image_path,user_id)").eq("batch_id",batch.id).order("slot_number");

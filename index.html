@@ -907,21 +907,7 @@ function renderAccountTab(tab){
   });
 
   const batchCard=accountCard("Automatic print batches","Choose a scheduling algorithm for paid passport orders. Each A4 batch holds up to 32 photos and keeps every photo linked to its customer and order.");
-  const methodLabel=accountElement("label","auth-label","Scheduling algorithm");
-  const methodSelect=accountElement("select","field");
-  [["FCFS","FCFS — First Come, First Served"],["LCFS","LCFS — Last Come, First Served"],["ROUND_ROBIN","Round Robin — share slots across orders"],["SHORTEST_DURATION","Shortest Duration — fewest copies first"]].forEach(([value,label])=>{const option=accountElement("option","",label);option.value=value;methodSelect.appendChild(option)});
-  methodSelect.value="FCFS";
-  batchCard.append(methodLabel,methodSelect);
-  const batchActions=accountElement("div","account-row");
-  const createBatch=accountButton("Create next batch (up to 32 photos)",async()=>{
-   createBatch.disabled=true;createBatch.textContent="Arranging photos…";
-   const {data,error}=await pixelpassSupabase.rpc("pixelpass_create_print_batch",{p_method:methodSelect.value});
-   if(error){alert("Could not create print batch: "+error.message);createBatch.disabled=false;createBatch.textContent="Create next batch (up to 32 photos)";return}
-   if(!data){alert("There are no unbatched paid passport photos waiting.");createBatch.disabled=false;createBatch.textContent="Create next batch (up to 32 photos)";return}
-   alert("Print batch created. Refreshing the batch list.");
-   renderAccountTab("admin");
-  });
-  batchActions.appendChild(createBatch);batchCard.appendChild(batchActions);
+  batchCard.appendChild(accountElement("p","account-muted","PixelPass automatically adds eligible paid orders to open print batches. Each A4 batch holds up to 32 saved passport photos. No manual batch creation is required."));
   const batchList=accountElement("div","account-stack");
   batchCard.appendChild(batchList);host.appendChild(batchCard);
   (async()=>{

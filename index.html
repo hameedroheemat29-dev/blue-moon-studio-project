@@ -761,6 +761,41 @@ function renderAccountTab(tab){
    summary.appendChild(accountElement("span","account-muted customer-order-hint","View details"));
    orderCard.appendChild(summary);
    const body=accountElement("div","admin-order-body");
+   const customerPhotos=accountElement("div","admin-customer-photos");
+   const viewCustomerPhotos=accountButton("View customer passport photos",async()=>{
+    viewCustomerPhotos.disabled=true;viewCustomerPhotos.textContent="Loading customer photos…";
+    customerPhotos.replaceChildren();
+    try{
+     if(!order.user_id)throw new Error("This order is not linked to a customer account.");
+     const {data:batchLinks,error:batchLinkError}=await pixelpassSupabase.from("pixelpass_print_batch_items").select("photo_session_id").eq("order_id",order.id);
+     if(batchLinkError)throw batchLinkError;
+     const linkedPhotoIds=[...new Set((batchLinks||[]).map(link=>link.photo_session_id).filter(Boolean))];
+     let photoRows=[];
+     if(linkedPhotoIds.length){
+      const {data:linkedRows,error:linkedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").in("id",linkedPhotoIds).order("created_at",{ascending:false});
+      if(linkedError)throw linkedError;
+      photoRows=linkedRows||[];
+     }else{
+      const {data:savedRows,error:savedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").eq("user_id",order.user_id).order("created_at",{ascending:false}).limit(30);
+      if(savedError)throw savedError;
+      photoRows=savedRows||[];
+     }
+     if(!photoRows.length){customerPhotos.appendChild(accountElement("p","account-muted","No passport photos have been saved to this customer's account yet."));return}
+     for(const photo of photoRows){
+      if(!photo.image_path)continue;
+      const {data:signed,error:signedError}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,900);
+      if(signedError||!signed?.signedUrl)continue;
+      const tile=accountElement("div","admin-customer-photo");
+      const img=accountElement("img","admin-batch-photo");img.alt="Customer passport photo";img.src=signed.signedUrl;
+      const info=accountElement("small","",new Date(photo.created_at).toLocaleString("en-NG"));
+      const open=accountButton("Open passport",()=>window.open(signed.signedUrl,"_blank","noopener,noreferrer"),true);
+      tile.append(img,info,open);customerPhotos.appendChild(tile);
+     }
+     if(!customerPhotos.children.length)customerPhotos.appendChild(accountElement("p","account-muted","No saved passport image could be opened. Check this customer's saved photo records."));
+    }catch(error){customerPhotos.replaceChildren(accountElement("p","auth-message error","Could not load customer photos: "+(error.message||"Please try again.")))}
+    finally{viewCustomerPhotos.disabled=false;viewCustomerPhotos.textContent="View customer passport photos"}
+   },true);
+   body.append(viewCustomerPhotos,customerPhotos);
    const item=Array.isArray(order.items)?(order.items[0]||{}):(order.items||{});
    const addDetail=(label,value)=>{
     const line=accountElement("div","admin-order-detail-row");
@@ -844,41 +879,6 @@ function renderAccountTab(tab){
    addDetail("Payment reference",order.payment_reference);
    addDetail("Paid at",order.paid_at?new Date(order.paid_at).toLocaleString():"Not paid/confirmed");
    addDetail("Order date",order.created_at?new Date(order.created_at).toLocaleString():"Unknown");
-   const customerPhotos=accountElement("div","admin-customer-photos");
-   const viewCustomerPhotos=accountButton("View customer passport photos",async()=>{
-    viewCustomerPhotos.disabled=true;viewCustomerPhotos.textContent="Loading customer photos…";
-    customerPhotos.replaceChildren();
-    try{
-     if(!order.user_id)throw new Error("This order is not linked to a customer account.");
-     const {data:batchLinks,error:batchLinkError}=await pixelpassSupabase.from("pixelpass_print_batch_items").select("photo_session_id").eq("order_id",order.id);
-     if(batchLinkError)throw batchLinkError;
-     const linkedPhotoIds=[...new Set((batchLinks||[]).map(link=>link.photo_session_id).filter(Boolean))];
-     let photoRows=[];
-     if(linkedPhotoIds.length){
-      const {data:linkedRows,error:linkedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").in("id",linkedPhotoIds).order("created_at",{ascending:false});
-      if(linkedError)throw linkedError;
-      photoRows=linkedRows||[];
-     }else{
-      const {data:savedRows,error:savedError}=await pixelpassSupabase.from("photo_sessions").select("id,user_id,photo_type,background_color,image_path,created_at").eq("user_id",order.user_id).order("created_at",{ascending:false}).limit(30);
-      if(savedError)throw savedError;
-      photoRows=savedRows||[];
-     }
-     if(!photoRows.length){customerPhotos.appendChild(accountElement("p","account-muted","No passport photos have been saved to this customer's account yet."));return}
-     for(const photo of photoRows){
-      if(!photo.image_path)continue;
-      const {data:signed,error:signedError}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,900);
-      if(signedError||!signed?.signedUrl)continue;
-      const tile=accountElement("div","admin-customer-photo");
-      const img=accountElement("img","admin-batch-photo");img.alt="Customer passport photo";img.src=signed.signedUrl;
-      const info=accountElement("small","",new Date(photo.created_at).toLocaleString("en-NG"));
-      const open=accountButton("Open passport",()=>window.open(signed.signedUrl,"_blank","noopener,noreferrer"),true);
-      tile.append(img,info,open);customerPhotos.appendChild(tile);
-     }
-     if(!customerPhotos.children.length)customerPhotos.appendChild(accountElement("p","account-muted","No saved passport image could be opened. Check this customer's saved photo records."));
-    }catch(error){customerPhotos.replaceChildren(accountElement("p","auth-message error","Could not load customer photos: "+(error.message||"Please try again.")))}
-    finally{viewCustomerPhotos.disabled=false;viewCustomerPhotos.textContent="View customer passport photos"}
-   },true);
-   body.append(viewCustomerPhotos,customerPhotos);
    const statusLabel=accountElement("label","auth-label","Update order status");
    const statusSelect=accountElement("select","field");
    statusOptions.forEach(([value,label])=>{const option=accountElement("option","",label);option.value=value;statusSelect.appendChild(option)});

@@ -1224,7 +1224,7 @@ $("resendConfirmationBtn").onclick=async()=>{
 $("forgotPasswordBtn").onclick=async()=>{
  const email=$("authEmail").value.trim();
  if(!email){setAuthMessage("Enter your account email address first.",true);$("authEmail").focus();return}
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){setAuthMessage("Enter a valid email address.",true);$("authEmail").focus();return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setAuthMessage("Enter a valid email address.",true);$("authEmail").focus();return}
  const button=$("forgotPasswordBtn");button.disabled=true;button.textContent="Sending recovery email…";
  try{
   const {error}=await pixelpassSupabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
@@ -1239,7 +1239,7 @@ $("forgotPasswordBtn").onclick=async()=>{
 };
 $("verifyRecoveryOtpBtn").onclick=async()=>{
  const email=$("authEmail").value.trim(),token=$("recoveryOtp").value.trim(),button=$("verifyRecoveryOtpBtn");
- if(!email||!/^\\d{6}$/.test(token)){setAuthMessage("Enter the 6-digit code sent to your email.",true);$("recoveryOtp").focus();return}
+ if(!email||!/^\d{6}$/.test(token)){setAuthMessage("Enter the 6-digit code sent to your email.",true);$("recoveryOtp").focus();return}
  button.disabled=true;button.textContent="Verifying…";
  try{
   const {error}=await pixelpassSupabase.auth.verifyOtp({email,token,type:"recovery"});

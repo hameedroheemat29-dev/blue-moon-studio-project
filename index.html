@@ -763,7 +763,7 @@ function renderAccountTab(tab){
   const batchList=accountElement("div","account-stack");
   batchCard.appendChild(batchList);host.appendChild(batchCard);
   (async()=>{
-   const {data:batches,error:batchError}=await pixelpassSupabase.from("pixelpass_print_batches").select("id,batch_number,status,photo_count,created_at,completed_at").order("batch_number",{ascending:false}).limit(30);
+   const {data:batches,error:batchError}=await pixelpassSupabase.from("pixelpass_print_batches").select("id,batch_number,status,photo_count,scheduling_method,created_at,completed_at").order("batch_number",{ascending:false}).limit(30);
    if(batchError){batchList.appendChild(accountElement("p","account-muted","Could not load print batches: "+batchError.message));return}
    if(!batches?.length){batchList.appendChild(accountElement("p","account-muted","No print batches created yet."));return}
    for(const batch of batches){

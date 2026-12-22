@@ -76,6 +76,14 @@
 }
 .welcome-cta:focus-visible,.welcome-footer button:focus-visible{outline:3px solid #7697dc;outline-offset:4px}
 @media(max-width:680px){.welcome-main{padding-top:30px;padding-bottom:18px}.welcome-footer{flex-wrap:wrap}.welcome-legal{gap:12px;flex-wrap:wrap}}
+
+.admin-dashboard-panel{max-width:1120px;width:min(1120px,96vw)}
+.admin-dashboard-nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:thin}
+.admin-dashboard-nav button{white-space:nowrap;flex:0 0 auto}
+.admin-dashboard-nav button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+#adminContent>.account-card[hidden]{display:none!important}
+#adminContent{max-height:min(72vh,850px);overflow-y:auto;overscroll-behavior:contain}
+@media(min-width:900px){.admin-dashboard-panel{padding:24px}.admin-dashboard-nav{gap:10px}}
 </style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><button type="button" class="welcome-cta" id="welcomeStartBtn">Get started <span aria-hidden="true">→</span></button><div class="welcome-note">A simpler way to get photo-ready.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -975,6 +983,19 @@ function renderAccountTab(tab){
   const teamList=accountElement("div","account-stack");teamCard.appendChild(teamList);
   async function loadAdminTeam(){teamList.replaceChildren(accountElement("p","account-muted","Loading authorised administrators…"));const {data,error}=await pixelpassSupabase.rpc("pixelpass_list_super_admins");teamList.replaceChildren();if(error){teamList.appendChild(accountElement("p","auth-message error","Could not load Super Admin accounts: "+error.message));return}(data||[]).forEach(admin=>{const row=accountElement("div","admin-team-row");const info=accountElement("div","");info.append(accountElement("strong","",admin.email||admin.user_id),accountElement("small","account-muted",admin.role+" · "+new Date(admin.created_at).toLocaleDateString("en-NG")));row.appendChild(info);if(admin.user_id!==signedInUser?.id)row.appendChild(accountButton("Remove",async()=>{if(!confirm("Remove Super Admin access for "+(admin.email||admin.user_id)+"?"))return;const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:admin.email,action:"remove"});if(error){alert(error.message);return}await loadAdminTeam()},true));else row.appendChild(accountElement("span","account-muted","You"));teamList.appendChild(row)})}
   const teamForm=accountElement("div","admin-team-form");const emailInput=accountElement("input","field");emailInput.type="email";emailInput.placeholder="Existing PixelPass account email";emailInput.autocomplete="off";const addAdmin=accountButton("Add Super Admin",async()=>{const email=emailInput.value.trim();if(!email){alert("Enter the account email address.");return}addAdmin.disabled=true;addAdmin.textContent="Adding…";try{const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:email,action:"add"});if(error)throw error;emailInput.value="";await loadAdminTeam();alert("Super Admin access added.")}catch(error){alert(error.message||"Could not add this Super Admin.")}finally{addAdmin.disabled=false;addAdmin.textContent="Add Super Admin"}});const fieldLabel=accountElement("label","auth-label","Add an existing account");fieldLabel.appendChild(emailInput);teamForm.append(fieldLabel,addAdmin);teamCard.appendChild(teamForm);host.appendChild(teamCard);loadAdminTeam();
+  const adminNav=document.querySelector(".admin-dashboard-nav");
+  const showAdminPage=(pageId)=>{
+   const pages=["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team"];
+   pages.forEach(id=>{const page=$(id);if(page)page.hidden=id!==pageId});
+   adminNav?.querySelectorAll("[data-admin-jump]").forEach(button=>{
+    const active=button.dataset.adminJump===pageId;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-current",active?"page":"false");
+   });
+   host.scrollTop=0;
+  };
+  showAdminPage("admin-overview");
+
  }else if(tab==="settings"){
   const card=accountCard("Account settings","Manage your PixelPass sign-in session.");
   card.appendChild(accountElement("div","account-row","Signed in as "+(signedInUser?.email||"")));
@@ -1205,6 +1226,17 @@ $("adminDashboardButton").onclick=()=>openAccountDashboard("admin");
 $("adminDashboardClose").onclick=()=>$("adminDashboardDialog").close();
 $("accountClose").onclick=()=>$("accountDialog").close();
 document.querySelector(".account-tabs:not(.admin-dashboard-nav)").addEventListener("click",event=>{const button=event.target.closest("[data-account-tab]");if(button)renderAccountTab(button.dataset.accountTab)});
+document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{
+ const button=event.target.closest("[data-admin-jump]");
+ if(!button)return;
+ const page=$(button.dataset.adminJump);
+ if(!page)return;
+ ["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team"].forEach(id=>{const section=$(id);if(section)section.hidden=id!==button.dataset.adminJump});
+ document.querySelectorAll(".admin-dashboard-nav [data-admin-jump]").forEach(item=>{
+  const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-current",active?"page":"false");
+ });
+ $("adminContent").scrollTop=0;
+});
 document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{const button=event.target.closest("[data-admin-jump]");if(button){const target=$(button.dataset.adminJump);if(target)target.scrollIntoView({behavior:"smooth",block:"start"})}});
 pixelpassSupabase.auth.onAuthStateChange((_event,session)=>{
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);

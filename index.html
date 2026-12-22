@@ -595,6 +595,12 @@ async function openAccountGate(action) {
 function closeAccountGate(){if($("authDialog").open)$("authDialog").close()}
 function updateAuthMode(mode){
  authMode=mode;
+ $("passwordRecoveryPanel").hidden=true;
+ $("recoveryOtpWrap").hidden=false;
+ $("recoveryPasswordFields").hidden=true;
+ $("authCredentials").hidden=false;
+ $("authSubmit").hidden=false;
+ $("authTitle").textContent="Your PixelPass account";
  $("signupMode").classList.toggle("active",mode==="signup");
  $("loginMode").classList.toggle("active",mode==="login");
  $("authNameWrap").hidden=mode==="login";
@@ -660,6 +666,11 @@ async function openAuthFromHeader(mode){
   return;
  }
  pendingAccountAction=null;
+ $("authTitle").textContent="Your PixelPass account";
+ $("passwordRecoveryPanel").hidden=true;
+ $("recoveryOtpWrap").hidden=false;
+ $("recoveryPasswordFields").hidden=true;
+ $("authSubmit").hidden=false;
  $("authPrintFields").hidden=true;$("authPhone").required=false;$("authLocation").required=false;
  $("authCredentials").hidden=false;$("authSwitch").hidden=false;
  ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=false);
@@ -1265,6 +1276,7 @@ async function completeAccountAction(user){
   alert("Your account is ready, but PixelPass could not save this photo to My Photos. "+saveResult.error+" Your photo is still available to download.");
  }
  if(action)performAccountAction(action);
+ else await openAccountDashboard("overview");
 }
 $("authClose").onclick=closeAccountGate;
 $("authCancel").onclick=closeAccountGate;
@@ -1502,7 +1514,7 @@ $("authForm").addEventListener("submit",async event=>{
     const alreadyRegistered=Array.isArray(user?.identities)&&user.identities.length===0;
     const confirmationMessage=alreadyRegistered
      ?"This email already has a PixelPass account. Sign in below. If you haven't confirmed it yet, use Resend confirmation email."
-     :"Your account was created. Confirm your email, then sign in below. Check your inbox and spam folder, or resend the confirmation email.";
+     :"Your PixelPass account has been created. Please confirm your email using the link we sent you. After confirming, return here and sign in once to open your profile.";
     updateAuthMode("login");
     $("resendConfirmationBtn").hidden=false;
     setAuthMessage(confirmationMessage);

@@ -1210,6 +1210,9 @@ document.querySelector(".account-tabs:not(.admin-dashboard-nav)").addEventListen
 document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{const button=event.target.closest("[data-admin-jump]");if(button){const target=$(button.dataset.adminJump);if(target)target.scrollIntoView({behavior:"smooth",block:"start"})}});
 pixelpassSupabase.auth.onAuthStateChange((_event,session)=>{
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);
+ if(!signedInUser){isPixelPassSuperAdmin=false;$("adminDashboardButton").hidden=true;return}
+ const currentUserId=signedInUser.id;
+ setTimeout(()=>{pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",currentUserId).maybeSingle().then(({data,error})=>{if(signedInUser?.id!==currentUserId||error)return;isPixelPassSuperAdmin=data?.role==="super_admin";$("adminDashboardButton").hidden=!isPixelPassSuperAdmin})},0);
 });
 async function performAccountAction(action){
  const output=makeCompositeCanvas();

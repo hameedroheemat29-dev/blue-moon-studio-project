@@ -1249,8 +1249,30 @@ document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{
  $("adminContent").scrollTop=0;
 });
 document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{const button=event.target.closest("[data-admin-jump]");if(button){const target=$(button.dataset.adminJump);if(target)target.scrollIntoView({behavior:"smooth",block:"start"})}});
-pixelpassSupabase.auth.onAuthStateChange((_event,session)=>{
+const pixelpassAuthReturnParams=new URLSearchParams(window.location.search);
+const pixelpassAuthReturnHash=new URLSearchParams(window.location.hash.replace(/^#/,""));
+const pixelpassIsEmailConfirmationReturn=pixelpassAuthReturnParams.has("code")||pixelpassAuthReturnHash.has("access_token")||pixelpassAuthReturnHash.get("type")==="signup";
+let pixelpassAuthReturnHandled=false;
+async function finishEmailConfirmationReturn(){
+ if(pixelpassAuthReturnHandled)return;
+ const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+ if(error||!session?.user)return;
+ pixelpassAuthReturnHandled=true;
+ signedInUser=session.user;
+ try{await savePixelPassProfile(session.user)}catch(error){console.warn("PixelPass profile setup after email confirmation:",error.message)}
+ updateHeaderAuth(session.user);
+ const cleanUrl=new URL(window.location.href);
+ cleanUrl.searchParams.delete("code");
+ cleanUrl.hash="";
+ history.replaceState({},document.title,cleanUrl.pathname+cleanUrl.search);
+ closeAccountGate();
+ await openAccountDashboard("overview");
+}
+pixelpassSupabase.auth.onAuthStateChange((event,session)=>{
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);
+ if(event==="SIGNED_IN"&&pixelpassIsEmailConfirmationReturn){
+  setTimeout(()=>finishEmailConfirmationReturn().catch(error=>console.warn("PixelPass email confirmation return:",error)),0);
+ }
  if(!signedInUser){isPixelPassSuperAdmin=false;$("adminDashboardButton").hidden=true;return}
  const currentUserId=signedInUser.id;
  setTimeout(()=>{pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",currentUserId).maybeSingle().then(({data,error})=>{if(signedInUser?.id!==currentUserId||error)return;isPixelPassSuperAdmin=data?.role==="super_admin";$("adminDashboardButton").hidden=!isPixelPassSuperAdmin})},0);
@@ -1533,9 +1555,10 @@ $("authForm").addEventListener("submit",async event=>{
   button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");
  }
 });
-pixelpassSupabase.auth.getSession().then(({data,error})=>{
+pixelpassSupabase.auth.getSession().then(async({data,error})=>{
  if(error)console.warn("PixelPass session restore:",error.message);
  signedInUser=data?.session?.user||null;updateHeaderAuth(signedInUser);
+ if(pixelpassIsEmailConfirmationReturn&&signedInUser)await finishEmailConfirmationReturn();
 }).catch(error=>console.warn("PixelPass could not restore the saved session:",error));
 (async()=>{
  const params=new URLSearchParams(window.location.search),reference=params.get("reference");

@@ -1185,7 +1185,7 @@ async function openAccountDashboard(tab="overview"){
   pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",signedInUser.id).maybeSingle(),
   pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency").eq("id",1).maybeSingle()
  ]);
- if(profile.error||photos.error||orders.error||cart.error){$("accountContent").textContent="We couldn't load part of your account. Please refresh and try again.";return}
+ if(profile.error||photos.error||orders.error||cart.error){const errorHost=adminView?$("adminContent"):$("accountContent");errorHost.textContent="We couldn't load the dashboard data. Please refresh and try again.";return}
  isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";
  $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
  if(adminView&&!isPixelPassSuperAdmin){$("adminDashboardDialog").close();alert("Super Admin access is required.");return;}

@@ -1414,8 +1414,9 @@ async function completeAccountAction(user){
  pendingAccountAction=null;
  closeAccountGate();
  if(!saveResult.ok){
-  alert("Your account is ready, but PixelPass could not save this photo to My Photos. "+saveResult.error+" Your photo is still available to download.");
- }
+   reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved to My Photos",saveResult.error||"Photo library save failed.","critical");
+   alert("Your account is ready, but PixelPass could not save this photo to My Photos. "+saveResult.error+" Your photo is still available to download.");
+  }
  if(action)performAccountAction(action);
  else await openAccountDashboard("overview");
 }
@@ -1670,8 +1671,9 @@ $("authForm").addEventListener("submit",async event=>{
    reportPixelPassDiagnostic(authMode==="signup"?"signup_success":"auth_success",authMode==="signup"?"A customer created a PixelPass account successfully":"A customer signed in successfully","Authentication completed.","info");
    await completeAccountAction(user);
  }catch(error){
-  const failedType=authMode==="signup"?"signup_failure":"auth_failure";
-  reportPixelPassDiagnostic(failedType,authMode==="signup"?"A customer could not create a PixelPass account":"A customer sign-in attempt failed",error?.message||"Authentication request failed.","warning");
+  const failedType=signedInUser?"account_action_failure":(authMode==="signup"?"signup_failure":"auth_failure");
+  const failedSummary=signedInUser?"A signed-in customer could not complete the requested account action":(authMode==="signup"?"A customer could not create a PixelPass account":"A customer sign-in attempt failed");
+  reportPixelPassDiagnostic(failedType,failedSummary,error?.message||"Customer action failed.",signedInUser?"critical":"warning");
   setAuthMessage(error?.message||"We couldn't complete that request. Please try again.",true);
  }finally{
   button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");

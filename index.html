@@ -493,7 +493,6 @@ async function processPhotoToTransparent(){
    const pngBlob=await new Promise(resolve=>person.toBlob(resolve,"image/png"));
    if(!pngBlob)throw new Error("PixelPass could not create the transparent PNG. Please try again.");
    cutoutCanvas=person;cutoutReady=true;
-   if(signedInUser)await savePhotoToLibrary(signedInUser);
    if(cutoutPreviewUrl)URL.revokeObjectURL(cutoutPreviewUrl);
    cutoutPreviewUrl=URL.createObjectURL(pngBlob);
    $("editImg").src=cutoutPreviewUrl;$("finalImg").src=cutoutPreviewUrl;
@@ -503,7 +502,14 @@ async function processPhotoToTransparent(){
    $("processingText").textContent="Transparent PNG created on your device. Your photo was not uploaded to a paid background-removal service.";
    $("processingText").classList.add("show");
    $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;
-   capturedCanvas=makeCompositeCanvas()
+   capturedCanvas=makeCompositeCanvas();
+   // Save only after the final background-composited image is ready.
+   if(signedInUser){
+    const photoOwner=signedInUser;
+    savePhotoToLibrary(photoOwner).then(result=>{
+     if(!result.ok)reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved automatically",result.error||"Photo library save failed.","critical");
+    });
+   }
   }catch(error){
    if(token!==processingToken)return;
    cutoutCanvas=null;cutoutReady=false;capturedCanvas=null;
@@ -666,14 +672,15 @@ async function savePixelPassProfile(user){
 async function savePhotoToLibrary(user){
  if(!user)return {ok:false,error:"Please sign in to save this photo."};
  if(photoSessionLoggedFor===user.id)return {ok:true,alreadySaved:true};
- if(!cutoutReady)return {ok:false,error:"The finished passport photo is not ready. Return to the editor and finish processing before saving."};
  let path=null;
  try{
   const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
   if(sessionError)throw sessionError;
   if(!session?.user||session.user.id!==user.id)throw new Error("Your sign-in session is not ready. Please sign in again, then retry saving.");
-  const output=makeCompositeCanvas();
-  if(!output)throw new Error("PixelPass could not prepare the finished photo. Return to the editor and try again.");
+  // Prefer a fresh composite while the editor is ready; otherwise use the last
+  // completed composite captured when background processing finished.
+  const output=cutoutReady?makeCompositeCanvas():capturedCanvas;
+  if(!output)throw new Error("PixelPass has not produced a finished photo image yet. Wait until the editor says Photo ready, then retry saving.");
   const blob=await new Promise((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error("Could not create the photo image file.")),"image/png"));
   const photoId=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
   path=user.id+"/"+photoId+".png";

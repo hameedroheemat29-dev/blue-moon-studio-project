@@ -589,6 +589,7 @@ function setAuthMessage(message, isError=false) {
  node.classList.toggle("error",!!isError);
 }
 async function openAccountGate(action) {
+ await ensurePixelPassAuthReady();
  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
  if(error)throw error;
  signedInUser=session?.user||null;
@@ -683,6 +684,7 @@ async function savePhotoToLibrary(user){
  }
 }
 async function openAuthFromHeader(mode){
+ await ensurePixelPassAuthReady();
  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
  if(!error&&session?.user){
   signedInUser=session.user;updateHeaderAuth(signedInUser);
@@ -704,6 +706,21 @@ async function openAuthFromHeader(mode){
 }
 function updateHeaderAuth(user){
  $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;
+}
+let pixelpassAuthReadyPromise=null;
+function ensurePixelPassAuthReady(){
+ if(!pixelpassAuthReadyPromise){
+  pixelpassAuthReadyPromise=pixelpassSupabase.auth.getSession().then(({data,error})=>{
+   if(error)throw error;
+   signedInUser=data?.session?.user||null;
+   updateHeaderAuth(signedInUser);
+   return signedInUser;
+  }).catch(error=>{
+   console.warn("PixelPass session restore:",error?.message||error);
+   signedInUser=null;updateHeaderAuth(null);return null;
+  });
+ }
+ return pixelpassAuthReadyPromise;
 }
 function accountElement(tag,className,text){
  const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;
@@ -1285,6 +1302,7 @@ $("photoPrintClose").onclick=()=>$("photoPrintDialog").close();
 $("photoPrintCancel").onclick=()=>$("photoPrintDialog").close();
 $("photoViewClose").onclick=()=>$("photoViewDialog").close();
 async function openAccountDashboard(tab="overview"){
+ await ensurePixelPassAuthReady();
  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
  if(error||!session?.user){openAuthFromHeader("login");return}
  signedInUser=session.user;updateHeaderAuth(signedInUser);
@@ -1340,6 +1358,7 @@ const pixelpassIsEmailConfirmationReturn=pixelpassAuthReturnParams.has("code")||
 let pixelpassAuthReturnHandled=false;
 async function finishEmailConfirmationReturn(){
  if(pixelpassAuthReturnHandled)return;
+ await ensurePixelPassAuthReady();
  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
  if(error||!session?.user)return;
  pixelpassAuthReturnHandled=true;
@@ -1640,15 +1659,14 @@ $("authForm").addEventListener("submit",async event=>{
   button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");
  }
 });
-pixelpassSupabase.auth.getSession().then(async({data,error})=>{
- if(error)console.warn("PixelPass session restore:",error.message);
- signedInUser=data?.session?.user||null;updateHeaderAuth(signedInUser);
- if(pixelpassIsEmailConfirmationReturn&&signedInUser)await finishEmailConfirmationReturn();
-}).catch(error=>console.warn("PixelPass could not restore the saved session:",error));
+ensurePixelPassAuthReady().then(async user=>{
+ if(pixelpassIsEmailConfirmationReturn&&user)await finishEmailConfirmationReturn();
+});
 (async()=>{
  const params=new URLSearchParams(window.location.search),reference=params.get("reference");
  if(params.get("payment")!=="callback"||!reference)return;
  history.replaceState({},document.title,window.location.pathname);
+ await ensurePixelPassAuthReady();
  const {data:{session}}=await pixelpassSupabase.auth.getSession();
  if(!session){alert("Payment return received. Please sign in to verify your order.");return}
  const {data,error}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"verify",reference}});

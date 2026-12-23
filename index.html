@@ -576,7 +576,7 @@ const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PU
 });
 const pixelpassDiagnosticLastAt={};
 async function reportPixelPassDiagnostic(eventType,summary,details="",severity="warning"){
- const allowed=["app_error","auth_failure","signup_failure","session_restore_issue","session_lost","account_action_failure","password_reset_failure"];
+ const allowed=["app_error","auth_failure","signup_failure","auth_success","signup_success","session_restore_issue","session_lost","account_action_failure","password_reset_failure","browser_online"];
  if(!allowed.includes(eventType))return;
  const now=Date.now();if(now-(pixelpassDiagnosticLastAt[eventType]||0)<10000)return;pixelpassDiagnosticLastAt[eventType]=now;
  const userId=signedInUser?.id||null;
@@ -591,6 +591,7 @@ async function reportPixelPassClientError(message,details=""){
 }
 window.addEventListener("error",event=>reportPixelPassClientError(event.message||"Browser application error",[event.filename,event.lineno?"line "+event.lineno:""].filter(Boolean).join(" · ")));
 window.addEventListener("unhandledrejection",event=>reportPixelPassClientError(event.reason?.message||String(event.reason||"Unhandled application promise rejection"),"Unhandled promise rejection"));
+window.addEventListener("online",()=>reportPixelPassDiagnostic("browser_online","A customer browser connection was restored","The browser reported that network connectivity returned.","info"));
 let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],photoCount:0,orders:[],cart:[]};
 let authMode = "signup";
 let pendingAccountAction = null;
@@ -732,6 +733,7 @@ function ensurePixelPassAuthReady(){
    if(error)throw error;
    signedInUser=data?.session?.user||null;
    updateHeaderAuth(signedInUser);
+   if(signedInUser)reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
    if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored. The customer may be asked to sign in again.","critical");
    return signedInUser;
   }).catch(error=>{
@@ -1088,14 +1090,15 @@ function renderAccountTab(tab){
   const refreshEvents=accountButton("Refresh activity",()=>loadSecurityEvents(),true);
   securityControls.append(enableAlerts,refreshEvents);securityCard.appendChild(securityControls);
   const eventStatus=accountElement("p","account-muted","Loading security events…");securityCard.appendChild(eventStatus);
-  const eventList=accountElement("div","account-stack");securityCard.appendChild(eventList);host.appendChild(securityCard);
+  const scopeCard=accountElement("div","account-card");scopeCard.append(accountElement("strong","","Monitoring coverage"),accountElement("p","account-muted","Database audit is active for pricing, Super Admin access, orders and print batches. Customer login, registration, session restoration, app errors and account-action reports are recorded when the browser can reach Supabase."),accountElement("p","account-muted","Not connected yet: independent website uptime checks while all browsers are closed, Vercel deployment/file-change alerts, and full Supabase Auth threat detection. These require external monitoring credentials or provider-side integrations; this dashboard will not claim they are active until connected."));securityCard.appendChild(scopeCard);\n  const eventList=accountElement("div","account-stack");securityCard.appendChild(eventList);host.appendChild(securityCard);
   async function loadSecurityEvents(){
    eventStatus.textContent="Checking recent activity…";eventList.replaceChildren();
    const {data,error}=await pixelpassSupabase.from("pixelpass_security_events").select("id,event_type,severity,actor_user_id,actor_email,source_table,record_id,action,changed_columns,summary,details,created_at").order("created_at",{ascending:false}).limit(100);
    if(error){eventStatus.textContent="Security events could not be loaded: "+error.message;return}
    const customerIssues=(data||[]).filter(item=>["auth_failure","signup_failure","session_restore_issue","session_lost","account_action_failure","password_reset_failure","app_error"].includes(item.event_type));
    const criticalIssues=customerIssues.filter(item=>item.severity==="critical").length;
-   eventStatus.textContent=(data?.length||0)+" recent event(s) · "+customerIssues.length+" customer issue(s) · "+criticalIssues+" critical.";
+   const failures=customerIssues.filter(item=>["auth_failure","signup_failure","session_restore_issue","session_lost","account_action_failure","password_reset_failure","app_error"].includes(item.event_type)).length;
+   eventStatus.textContent=(data?.length||0)+" recent event(s) · "+customerIssues.length+" customer journey event(s) · "+failures+" failures/issues · "+criticalIssues+" critical.";
    if(!data?.length){eventList.appendChild(accountElement("div","account-empty","No security or activity events have been recorded yet."));return}
    data.forEach(item=>{
     const row=accountElement("div","admin-order-card"),head=accountElement("div","admin-order-summary"),info=accountElement("div","admin-order-heading");

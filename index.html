@@ -711,15 +711,17 @@ async function savePixelPassProfile(user){
 async function savePhotoToLibrary(user){
  if(!user)return {ok:false,error:"Please sign in to save this photo."};
  if(photoSessionLoggedFor===user.id)return {ok:true,alreadySaved:true};
+ // A customer may finish sign-up while background removal is still running.
+ // Treat that as a normal pending state, not a failed account action.
+ if(!cutoutReady||!capturedCanvas)return {ok:false,notReady:true,error:"Your photo is still processing. Wait until the editor says Photo ready, then it will be saved to My Photos."};
  let path=null;
  try{
   const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
   if(sessionError)throw sessionError;
   if(!session?.user||session.user.id!==user.id)throw new Error("Your sign-in session is not ready. Please sign in again, then retry saving.");
-  // Prefer a fresh composite while the editor is ready; otherwise use the last
-  // completed composite captured when background processing finished.
-  const output=cutoutReady?makeCompositeCanvas():capturedCanvas;
-  if(!output)throw new Error("PixelPass has not produced a finished photo image yet. Wait until the editor says Photo ready, then retry saving.");
+  // Save only the completed, background-composited passport image.
+  const output=makeCompositeCanvas();
+  if(!output)throw new Error("The finished passport image is not available yet.");
   const blob=await new Promise((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error("Could not create the photo image file.")),"image/png"));
   const photoId=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
   path=user.id+"/"+photoId+".png";
@@ -1149,7 +1151,8 @@ function renderAccountTab(tab){
    eventStatus.textContent=(data?.length||0)+" recent event(s) · "+customerIssues.length+" customer journey event(s) · "+failures+" failures/issues · "+criticalIssues+" critical.";
    if(!data?.length){eventList.appendChild(accountElement("div","account-empty","No security or activity events have been recorded yet."));return}
    data.forEach(item=>{
-    const row=accountElement("div","admin-order-card"),head=accountElement("div","admin-order-summary"),info=accountElement("div","admin-order-heading");
+    const row=accountElement("details","admin-order-card");row.dataset.securityEventId=item.id;
+    const head=accountElement("summary","admin-order-summary"),info=accountElement("div","admin-order-heading");
     info.append(accountElement("strong","",item.summary||"Platform activity"),accountElement("span","account-muted",(item.severity||"info").toUpperCase()+" · "+(item.source_table||item.event_type||"event")));
     info.appendChild(accountElement("small","account-muted",new Date(item.created_at).toLocaleString("en-NG",{dateStyle:"full",timeStyle:"short",timeZone:"Africa/Lagos"})));
     head.appendChild(info);row.appendChild(head);
@@ -1163,7 +1166,18 @@ function renderAccountTab(tab){
   window.pixelpassSecurityChannel=pixelpassSupabase.channel("pixelpass-security-events-"+signedInUser.id)
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"pixelpass_security_events"},payload=>{
     loadSecurityEvents();const item=payload.new||{};
-    if(item.actor_user_id!==signedInUser?.id&&"Notification" in window&&Notification.permission==="granted"){try{new Notification("PixelPass security alert",{body:item.summary||"A new platform event was recorded."})}catch(_){}}
+    if(item.actor_user_id!==signedInUser?.id&&"Notification" in window&&Notification.permission==="granted"){
+     try{
+      const notice=new Notification("PixelPass security alert",{body:(item.summary||"A new platform event was recorded.")+" · Click to open the full notice.",tag:"pixelpass-security-"+(item.id||Date.now()),data:{eventId:item.id}});
+      notice.onclick=()=>{
+       notice.close();window.focus();
+       openAccountDashboard("admin").then(()=>{
+        const target=document.querySelector('[data-security-event-id="'+String(item.id||"").replace(/[^a-zA-Z0-9-]/g,"")+'"]');
+        if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}
+       }).catch(error=>console.warn("Could not open the security notice:",error?.message||error));
+      };
+     }catch(_){}
+    }
    }).subscribe();
   const adminNav=document.querySelector(".admin-dashboard-nav");
   const showAdminPage=(pageId)=>{
@@ -1482,12 +1496,15 @@ async function completeAccountAction(user){
  const action=pendingAccountAction;
  pendingAccountAction=null;
  closeAccountGate();
- if(!saveResult.ok){
+ if(!saveResult.ok&&!saveResult.notReady){
    reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved to My Photos",saveResult.error||"Photo library save failed.","critical");
    alert("Your account is ready, but PixelPass could not save this photo to My Photos. "+saveResult.error+" Your photo is still available to download.");
   }
- if(action)performAccountAction(action);
- else await openAccountDashboard("overview");
+ if(saveResult.notReady){
+   alert("Your account is ready. Your photo is still processing; wait until the editor says Photo ready. PixelPass will then save the finished photo to My Photos automatically.");
+  }
+ if(action&&!saveResult.notReady)performAccountAction(action);
+ else if(!action)await openAccountDashboard("overview");
 }
 $("authClose").onclick=closeAccountGate;
 $("authCancel").onclick=closeAccountGate;

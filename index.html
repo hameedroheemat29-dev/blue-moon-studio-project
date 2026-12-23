@@ -561,7 +561,13 @@ $("saveBtn").onclick=()=>openAccountGate("download");$("readyPrintBtn").onclick=
 
 const SUPABASE_URL = "https://maeizzzfsqagcrqfveyj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_TvNFbtCJnQ6GkOWnvQ10Jw_goPZaFQW";
-const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+ auth: {
+  persistSession: true,
+  autoRefreshToken: true,
+  detectSessionInUrl: true
+ }
+});
 let pixelpassLastClientErrorAt=0;
 async function reportPixelPassClientError(message,details=""){
  if(!signedInUser||Date.now()-pixelpassLastClientErrorAt<15000)return;

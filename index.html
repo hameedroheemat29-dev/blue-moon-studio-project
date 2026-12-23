@@ -1165,14 +1165,15 @@ function renderAccountTab(tab){
   if(window.pixelpassSecurityChannel){pixelpassSupabase.removeChannel(window.pixelpassSecurityChannel);window.pixelpassSecurityChannel=null}
   window.pixelpassSecurityChannel=pixelpassSupabase.channel("pixelpass-security-events-"+signedInUser.id)
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"pixelpass_security_events"},payload=>{
-    loadSecurityEvents();const item=payload.new||{};
+    window.pixelpassSecurityEventsLoaded=loadSecurityEvents();const item=payload.new||{};
     if(item.actor_user_id!==signedInUser?.id&&"Notification" in window&&Notification.permission==="granted"){
      try{
       const notice=new Notification("PixelPass security alert",{body:(item.summary||"A new platform event was recorded.")+" · Click to open the full notice.",tag:"pixelpass-security-"+(item.id||Date.now()),data:{eventId:item.id}});
       notice.onclick=()=>{
        notice.close();window.focus();
-       openAccountDashboard("admin").then(()=>{
+       openAccountDashboard("admin").then(async()=>{
         document.querySelector('[data-admin-jump="admin-security"]')?.click();
+        await window.pixelpassSecurityEventsLoaded;
         const target=document.querySelector('[data-security-event-id="'+String(item.id||"").replace(/[^a-zA-Z0-9-]/g,"")+'"]');
         if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}
        }).catch(error=>console.warn("Could not open the security notice:",error?.message||error));

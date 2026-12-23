@@ -1667,7 +1667,8 @@ $("authForm").addEventListener("submit",async event=>{
    user=data.user;
   }
   signedInUser=user;
-  await completeAccountAction(user);
+   reportPixelPassDiagnostic(authMode==="signup"?"signup_success":"auth_success",authMode==="signup"?"A customer created a PixelPass account successfully":"A customer signed in successfully","Authentication completed.","info");
+   await completeAccountAction(user);
  }catch(error){
   const failedType=authMode==="signup"?"signup_failure":"auth_failure";
   reportPixelPassDiagnostic(failedType,authMode==="signup"?"A customer could not create a PixelPass account":"A customer sign-in attempt failed",error?.message||"Authentication request failed.","warning");

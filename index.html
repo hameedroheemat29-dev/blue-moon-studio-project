@@ -1450,7 +1450,7 @@ $("forgotPasswordBtn").onclick=async()=>{
   $("authTitle").textContent="Check your email";
   $("authIntro").textContent="If this email belongs to a PixelPass account, a recovery email has been requested. Check your inbox and spam folder.";
   setAuthMessage("Enter the 6-digit code if your recovery email contains one, or open its secure reset link. If nothing arrives, PixelPass email delivery needs to be configured.",false);
- }catch(error){setAuthMessage(error.message||"We couldn't request a recovery email. Please try again.",true)}
+ }catch(error){reportPixelPassDiagnostic("password_reset_failure","A customer could not request a password reset",error?.message||"Password reset email request failed.");setAuthMessage(error.message||"We couldn't request a recovery email. Please try again.",true)}
  finally{button.disabled=false;button.textContent="Forgot password?"}
 };
 $("verifyRecoveryOtpBtn").onclick=async()=>{

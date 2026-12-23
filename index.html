@@ -93,6 +93,24 @@
 .admin-copy-price-head{position:sticky;top:0;background:var(--surface,#fff);font-weight:700;border-top:1px solid var(--line)}
 @media(max-width:620px){.admin-copy-price-grid{grid-template-columns:1fr}.admin-copy-price-row{grid-template-columns:1.2fr .7fr 1fr}}
 .admin-dashboard-nav [data-admin-jump="admin-security"]{border-color:#d7a94c}.admin-dashboard-nav [data-admin-jump="admin-security"].active{background:#fff4d9;color:#76500b}
+
+/* Mobile welcome-screen overflow and clipping fix */
+.welcome-page{width:100%;max-width:100vw;left:0;right:0;overflow-x:clip}
+.welcome-shell{width:100%;min-width:0;max-width:1040px}
+.welcome-main,.welcome-copy{min-width:0}
+.welcome-copy h1,.welcome-copy p{overflow-wrap:anywhere;word-break:normal}
+@media(max-width:680px){
+ .welcome-page{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));}
+ .welcome-shell{width:100%;min-width:0}
+ .welcome-main{width:100%;grid-template-columns:minmax(0,1fr);padding-top:30px;padding-bottom:18px;gap:8px}
+ .welcome-copy{width:100%;max-width:100%;min-width:0}
+ .welcome-copy h1{font-size:clamp(34px,10vw,48px);line-height:1.06;letter-spacing:-1.5px;max-width:100%;}
+ .welcome-copy p{max-width:100%;font-size:14px;line-height:1.55}
+ .welcome-cta{max-width:100%;}
+ .welcome-visual{width:100%;min-width:0;min-height:205px}
+ .welcome-footer{width:100%;min-width:0;flex-wrap:wrap;justify-content:center;text-align:center}
+ .welcome-legal{justify-content:center;gap:10px;flex-wrap:wrap}
+}
 </style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><button type="button" class="welcome-cta" id="welcomeStartBtn" onclick="document.getElementById(\'welcomePage\').hidden=true;document.getElementById(\'pixelPassApp\').setAttribute(\'aria-hidden\',\'false\');window.scrollTo(0,0)">Get started <span aria-hidden="true">→</span></button><div class="welcome-note">A simpler way to get photo-ready.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>

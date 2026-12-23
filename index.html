@@ -538,11 +538,12 @@ async function processPhotoToTransparent(){
    $("editCanvas").style.background=bg.color;$("finalCanvas").style.background=bg.color;
    capturedCanvas=makeCompositeCanvas();
    // Save only after the final background-composited image is ready.
-   if(signedInUser){
-    const photoOwner=signedInUser;
+   const photoOwner=pendingPhotoSaveUser||signedInUser;
+   if(photoOwner){
     savePhotoToLibrary(photoOwner).then(result=>{
-     if(!result.ok)reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved automatically",result.error||"Photo library save failed.","critical");
-    });
+     if(result.ok){pendingPhotoSaveUser=null;console.info("PixelPass photo saved to My Photos.");}
+     else if(!result.notReady)reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved automatically",result.error||"Photo library save failed.","critical");
+    }).catch(error=>reportPixelPassDiagnostic("account_action_failure","A customer photo could not be saved automatically",error?.message||"Photo library save failed.","critical"));
    }
   }catch(error){
    if(token!==processingToken)return;
@@ -626,7 +627,7 @@ async function reportPixelPassClientError(message,details=""){
 window.addEventListener("error",event=>reportPixelPassClientError(event.message||"Browser application error",[event.filename,event.lineno?"line "+event.lineno:""].filter(Boolean).join(" · ")));
 window.addEventListener("unhandledrejection",event=>reportPixelPassClientError(event.reason?.message||String(event.reason||"Unhandled application promise rejection"),"Unhandled promise rejection"));
 window.addEventListener("online",()=>reportPixelPassDiagnostic("browser_online","A customer browser connection was restored","The browser reported that network connectivity returned.","info"));
-let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],photoCount:0,orders:[],cart:[]};
+let photoSource="gallery",photoSessionLoggedFor=null,pendingPhotoSaveUser=null,photoSaveInFlight=null,accountTab="overview",accountCache={profile:null,photos:[],photoCount:0,orders:[],cart:[]};
 let authMode = "signup";
 let pendingAccountAction = null;
 let signedInUser = null;
@@ -711,6 +712,12 @@ async function savePixelPassProfile(user){
 async function savePhotoToLibrary(user){
  if(!user)return {ok:false,error:"Please sign in to save this photo."};
  if(photoSessionLoggedFor===user.id)return {ok:true,alreadySaved:true};
+ if(photoSaveInFlight){
+  const current=await photoSaveInFlight;
+  if(current.ok||photoSessionLoggedFor===user.id)return current;
+ }
+ return photoSaveInFlight=(async()=>{
+ if(photoSessionLoggedFor===user.id)return {ok:true,alreadySaved:true};
  // A customer may finish sign-up while background removal is still running.
  // Treat that as a normal pending state, not a failed account action.
  if(!cutoutReady||!capturedCanvas)return {ok:false,notReady:true,error:"Your photo is still processing. Wait until the editor says Photo ready, then it will be saved to My Photos."};
@@ -739,6 +746,7 @@ async function savePhotoToLibrary(user){
   console.error("PixelPass could not save the photo to My Photos:",error);
   return {ok:false,error:error?.message||"Unknown photo-saving error. Please try again."};
  }
+ })().finally(()=>{photoSaveInFlight=null});
 }
 async function openAuthFromHeader(mode){
  // Open the account form immediately. A slow session check must never make
@@ -1503,7 +1511,8 @@ async function completeAccountAction(user){
    alert("Your account is ready, but PixelPass could not save this photo to My Photos. "+saveResult.error+" Your photo is still available to download.");
   }
  if(saveResult.notReady){
-   alert("Your account is ready. Your photo is still processing; wait until the editor says Photo ready. PixelPass will then save the finished photo to My Photos automatically.");
+   pendingPhotoSaveUser=user;
+   alert("Your account details have been saved. Your photo is still processing; PixelPass will save it to My Photos as soon as Photo ready appears.");
   }
  if(action&&!saveResult.notReady)performAccountAction(action);
  else if(!action)await openAccountDashboard("overview");

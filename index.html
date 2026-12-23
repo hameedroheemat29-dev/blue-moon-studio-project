@@ -1378,9 +1378,15 @@ async function openAccountDashboard(tab="overview"){
   pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").eq("id",1).maybeSingle()
  ]);
  if(profile.error||photos.error||orders.error||cart.error){const errorHost=adminView?$("adminContent"):$("accountContent");errorHost.textContent="We couldn't load the dashboard data. Please refresh and try again.";return}
- isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";
- $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
- if(adminView&&!isPixelPassSuperAdmin){$("adminDashboardDialog").close();alert("Super Admin access is required.");return;}
+ // Do not treat a temporary admin-table/network error as removal of Super Admin access.
+ if(admin.error){
+  console.warn("PixelPass Super Admin role check failed:",admin.error.message);
+  if(adminView){$("adminContent").textContent="We couldn't verify Super Admin access just now. Your account has not been changed. Please retry in a moment.";return;}
+ } else {
+  isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";
+  $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
+ }
+ if(adminView&&!admin.error&&!isPixelPassSuperAdmin){$("adminDashboardDialog").close();alert("This signed-in account does not have Super Admin access.");return;}
  if(pricing.data)printPricing=pricing.data;
  const photoRows=photos.data||[];
  await Promise.all(photoRows.map(async photo=>{
@@ -1438,7 +1444,12 @@ pixelpassSupabase.auth.onAuthStateChange((event,session)=>{
  }
  if(!signedInUser){isPixelPassSuperAdmin=false;$("adminDashboardButton").hidden=true;return}
  const currentUserId=signedInUser.id;
- setTimeout(()=>{pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",currentUserId).maybeSingle().then(({data,error})=>{if(signedInUser?.id!==currentUserId||error)return;isPixelPassSuperAdmin=data?.role==="super_admin";$("adminDashboardButton").hidden=!isPixelPassSuperAdmin})},0);
+ setTimeout(()=>{pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",currentUserId).maybeSingle().then(({data,error})=>{
+  if(signedInUser?.id!==currentUserId)return;
+  if(error){console.warn("PixelPass Super Admin role refresh failed:",error.message);return;}
+  isPixelPassSuperAdmin=data?.role==="super_admin";
+  $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
+ })},0);
 });
 async function performAccountAction(action){
  const output=makeCompositeCanvas();

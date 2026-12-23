@@ -568,11 +568,20 @@ const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PU
   detectSessionInUrl: true
  }
 });
-let pixelpassLastClientErrorAt=0;
+const pixelpassDiagnosticLastAt={};
+async function reportPixelPassDiagnostic(eventType,summary,details="",severity="warning"){
+ const allowed=["app_error","auth_failure","signup_failure","session_restore_issue","session_lost","account_action_failure","password_reset_failure"];
+ if(!allowed.includes(eventType))return;
+ const now=Date.now();if(now-(pixelpassDiagnosticLastAt[eventType]||0)<10000)return;pixelpassDiagnosticLastAt[eventType]=now;
+ const userId=signedInUser?.id||null;
+ try{
+  const {error}=await pixelpassSupabase.from("pixelpass_security_events").insert({event_type:eventType,severity,actor_user_id:userId,summary:String(summary||"Customer journey issue").slice(0,240),details:String(details||"").slice(0,1200),action:eventType});
+  if(error)console.warn("PixelPass diagnostic could not be recorded:",error.message);
+ }catch(error){console.warn("PixelPass diagnostic could not be recorded:",error?.message||error)}
+}
 async function reportPixelPassClientError(message,details=""){
- if(!signedInUser||Date.now()-pixelpassLastClientErrorAt<15000)return;
- pixelpassLastClientErrorAt=Date.now();
- try{await pixelpassSupabase.from("pixelpass_security_events").insert({event_type:"app_error",severity:"critical",actor_user_id:signedInUser.id,summary:String(message||"Unknown browser error").slice(0,240),details:String(details||"").slice(0,1200)})}catch(_){}
+ if(!signedInUser)return;
+ return reportPixelPassDiagnostic("app_error",message,details,"critical");
 }
 window.addEventListener("error",event=>reportPixelPassClientError(event.message||"Browser application error",[event.filename,event.lineno?"line "+event.lineno:""].filter(Boolean).join(" · ")));
 window.addEventListener("unhandledrejection",event=>reportPixelPassClientError(event.reason?.message||String(event.reason||"Unhandled application promise rejection"),"Unhandled promise rejection"));
@@ -708,15 +717,19 @@ function updateHeaderAuth(user){
  $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;
 }
 let pixelpassAuthReadyPromise=null;
+function pixelpassHadStoredAuthSession(){try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key))}catch(_){return false}}
+const pixelpassStoredAuthSessionAtStartup=pixelpassHadStoredAuthSession();
 function ensurePixelPassAuthReady(){
  if(!pixelpassAuthReadyPromise){
   pixelpassAuthReadyPromise=pixelpassSupabase.auth.getSession().then(({data,error})=>{
    if(error)throw error;
    signedInUser=data?.session?.user||null;
    updateHeaderAuth(signedInUser);
+   if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored. The customer may be asked to sign in again.","critical");
    return signedInUser;
   }).catch(error=>{
    console.warn("PixelPass session restore:",error?.message||error);
+   reportPixelPassDiagnostic("session_restore_issue","PixelPass could not restore the saved customer session",error?.message||"Session restoration failed.","critical");
    signedInUser=null;updateHeaderAuth(null);return null;
   });
  }
@@ -1057,7 +1070,7 @@ function renderAccountTab(tab){
   const teamList=accountElement("div","account-stack");teamCard.appendChild(teamList);
   async function loadAdminTeam(){teamList.replaceChildren(accountElement("p","account-muted","Loading authorised administrators…"));const {data,error}=await pixelpassSupabase.rpc("pixelpass_list_super_admins");teamList.replaceChildren();if(error){teamList.appendChild(accountElement("p","auth-message error","Could not load Super Admin accounts: "+error.message));return}(data||[]).forEach(admin=>{const row=accountElement("div","admin-team-row");const info=accountElement("div","");info.append(accountElement("strong","",admin.email||admin.user_id),accountElement("small","account-muted",admin.role+" · "+new Date(admin.created_at).toLocaleDateString("en-NG")));row.appendChild(info);if(admin.user_id!==signedInUser?.id)row.appendChild(accountButton("Remove",async()=>{if(!confirm("Remove Super Admin access for "+(admin.email||admin.user_id)+"?"))return;const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:admin.email,action:"remove"});if(error){alert(error.message);return}await loadAdminTeam()},true));else row.appendChild(accountElement("span","account-muted","You"));teamList.appendChild(row)})}
   const teamForm=accountElement("div","admin-team-form");const emailInput=accountElement("input","field");emailInput.type="email";emailInput.placeholder="Existing PixelPass account email";emailInput.autocomplete="off";const addAdmin=accountButton("Add Super Admin",async()=>{const email=emailInput.value.trim();if(!email){alert("Enter the account email address.");return}addAdmin.disabled=true;addAdmin.textContent="Adding…";try{const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:email,action:"add"});if(error)throw error;emailInput.value="";await loadAdminTeam();alert("Super Admin access added.")}catch(error){alert(error.message||"Could not add this Super Admin.")}finally{addAdmin.disabled=false;addAdmin.textContent="Add Super Admin"}});const fieldLabel=accountElement("label","auth-label","Add an existing account");fieldLabel.appendChild(emailInput);teamForm.append(fieldLabel,addAdmin);teamCard.appendChild(teamForm);host.appendChild(teamCard);loadAdminTeam();
-  const securityCard=accountCard("Security & Activity Monitoring","Review important platform changes and app errors. Database changes are recorded automatically with the administrator and timestamp; sensitive customer values are not copied into the audit log.");securityCard.id="admin-security";
+  const securityCard=accountCard("Security & Activity Monitoring","Super Admin only. Review platform changes and customer-reported journey problems, including failed sign-ins, failed registrations, password-reset problems, saved-session restoration problems and browser errors. Customer passwords and email addresses are never recorded.");securityCard.id="admin-security";
   const securityControls=accountElement("div","account-row");
   const enableAlerts=accountButton("Enable desktop alerts",async()=>{
    if(!("Notification" in window)){alert("This browser does not support desktop notifications.");return}
@@ -1073,7 +1086,9 @@ function renderAccountTab(tab){
    eventStatus.textContent="Checking recent activity…";eventList.replaceChildren();
    const {data,error}=await pixelpassSupabase.from("pixelpass_security_events").select("id,event_type,severity,actor_user_id,actor_email,source_table,record_id,action,changed_columns,summary,details,created_at").order("created_at",{ascending:false}).limit(100);
    if(error){eventStatus.textContent="Security events could not be loaded: "+error.message;return}
-   eventStatus.textContent=(data?.length||0)+" recent event(s).";
+   const customerIssues=(data||[]).filter(item=>["auth_failure","signup_failure","session_restore_issue","session_lost","account_action_failure","password_reset_failure","app_error"].includes(item.event_type));
+   const criticalIssues=customerIssues.filter(item=>item.severity==="critical").length;
+   eventStatus.textContent=(data?.length||0)+" recent event(s) · "+customerIssues.length+" customer issue(s) · "+criticalIssues+" critical.";
    if(!data?.length){eventList.appendChild(accountElement("div","account-empty","No security or activity events have been recorded yet."));return}
    data.forEach(item=>{
     const row=accountElement("div","admin-order-card"),head=accountElement("div","admin-order-summary"),info=accountElement("div","admin-order-heading");
@@ -1654,6 +1669,8 @@ $("authForm").addEventListener("submit",async event=>{
   signedInUser=user;
   await completeAccountAction(user);
  }catch(error){
+  const failedType=authMode==="signup"?"signup_failure":"auth_failure";
+  reportPixelPassDiagnostic(failedType,authMode==="signup"?"A customer could not create a PixelPass account":"A customer sign-in attempt failed",error?.message||"Authentication request failed.","warning");
   setAuthMessage(error?.message||"We couldn't complete that request. Please try again.",true);
  }finally{
   button.disabled=false;button.textContent=signedInUser?"Save details & continue":(authMode==="signup"?"Create account":"Sign in");

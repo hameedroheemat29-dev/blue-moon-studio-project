@@ -681,6 +681,10 @@ function updateAuthMode(mode){
  $("authNameWrap").hidden=mode==="login";
  $("authName").required=mode==="signup";
  $("authPassword").autocomplete=mode==="signup"?"new-password":"current-password";
+ // Existing accounts may have passwords shorter than the sign-up minimum.
+ // Do not let browser validation block their sign-in before Supabase is called.
+ $("authPassword").minLength=mode==="signup"?8:0;
+ $("authPassword").placeholder=mode==="signup"?"At least 8 characters":"Your PixelPass password";
  $("authSubmit").textContent=mode==="signup"?"Create account":"Sign in";
  $("forgotPasswordBtn").hidden=mode!=="login";
  $("resendConfirmationBtn").hidden=true;
@@ -735,13 +739,8 @@ async function savePhotoToLibrary(user){
  }
 }
 async function openAuthFromHeader(mode){
- await ensurePixelPassAuthReady();
- const {data:{session},error}=await pixelpassSupabase.auth.getSession();
- if(!error&&session?.user){
-  signedInUser=session.user;updateHeaderAuth(signedInUser);
-  await openAccountDashboard();
-  return;
- }
+ // Open the account form immediately. A slow session check must never make
+ // the Log in / Sign up controls appear unresponsive.
  pendingAccountAction=null;
  $("authTitle").textContent="Your PixelPass account";
  $("passwordRecoveryPanel").hidden=true;
@@ -753,7 +752,21 @@ async function openAuthFromHeader(mode){
  ["authName","authEmail","authPassword"].forEach(id=>$(id).disabled=false);
  updateAuthMode(mode);
  $("authIntro").textContent=mode==="signup"?"New to PixelPass? Create your account here.":"Welcome back. Sign in to your existing PixelPass account.";
+ setAuthMessage("");
  if(!$("authDialog").open)$("authDialog").showModal();
+ try{
+  await ensurePixelPassAuthReady();
+  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+  if(error)throw error;
+  if(session?.user){
+   signedInUser=session.user;updateHeaderAuth(signedInUser);
+   closeAccountGate();
+   await openAccountDashboard();
+  }
+ }catch(error){
+  console.warn("PixelPass account session check:",error?.message||error);
+  setAuthMessage("We couldn't check your saved session just now. You can still sign in with your existing account.",true);
+ }
 }
 function updateHeaderAuth(user){
  $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;

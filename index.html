@@ -92,6 +92,7 @@
 .admin-copy-price-row{display:grid;grid-template-columns:1.2fr .7fr 1fr;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid var(--line);font-size:.92rem}
 .admin-copy-price-head{position:sticky;top:0;background:var(--surface,#fff);font-weight:700;border-top:1px solid var(--line)}
 @media(max-width:620px){.admin-copy-price-grid{grid-template-columns:1fr}.admin-copy-price-row{grid-template-columns:1.2fr .7fr 1fr}}
+.admin-dashboard-nav [data-admin-jump="admin-security"]{border-color:#d7a94c}.admin-dashboard-nav [data-admin-jump="admin-security"].active{background:#fff4d9;color:#76500b}
 </style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><button type="button" class="welcome-cta" id="welcomeStartBtn">Get started <span aria-hidden="true">→</span></button><div class="welcome-note">A simpler way to get photo-ready.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -192,7 +193,7 @@
 <dialog class="account-dialog admin-dashboard-dialog" id="adminDashboardDialog" aria-labelledby="adminDashboardTitle">
  <div class="account-panel admin-dashboard-panel">
   <div class="account-head"><div><h2 id="adminDashboardTitle">PixelPass Super Admin</h2><p id="adminDashboardEmail"></p></div><button class="auth-close" id="adminDashboardClose" type="button" aria-label="Close Super Admin dashboard">×</button></div>
-  <nav class="account-tabs admin-dashboard-nav" aria-label="Super Admin sections"><button type="button" data-admin-jump="admin-overview">Overview</button><button type="button" data-admin-jump="admin-orders">Orders</button><button type="button" data-admin-jump="admin-payments">Payments</button><button type="button" data-admin-jump="admin-batches">Print batches</button><button type="button" data-admin-jump="admin-pricing">Pricing</button><button type="button" data-admin-jump="admin-team">Super Admins</button></nav>
+  <nav class="account-tabs admin-dashboard-nav" aria-label="Super Admin sections"><button type="button" data-admin-jump="admin-overview">Overview</button><button type="button" data-admin-jump="admin-orders">Orders</button><button type="button" data-admin-jump="admin-payments">Payments</button><button type="button" data-admin-jump="admin-batches">Print batches</button><button type="button" data-admin-jump="admin-pricing">Pricing</button><button type="button" data-admin-jump="admin-team">Super Admins</button><button type="button" data-admin-jump="admin-security">Security & Activity</button></nav>
   <div class="account-content" id="adminContent" aria-live="polite"><div class="account-card">Loading administration dashboard…</div></div>
  </div>
 </dialog>
@@ -561,6 +562,14 @@ $("saveBtn").onclick=()=>openAccountGate("download");$("readyPrintBtn").onclick=
 const SUPABASE_URL = "https://maeizzzfsqagcrqfveyj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_TvNFbtCJnQ6GkOWnvQ10Jw_goPZaFQW";
 const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let pixelpassLastClientErrorAt=0;
+async function reportPixelPassClientError(message,details=""){
+ if(!signedInUser||Date.now()-pixelpassLastClientErrorAt<15000)return;
+ pixelpassLastClientErrorAt=Date.now();
+ try{await pixelpassSupabase.from("pixelpass_security_events").insert({event_type:"app_error",severity:"critical",actor_user_id:signedInUser.id,summary:String(message||"Unknown browser error").slice(0,240),details:String(details||"").slice(0,1200)})}catch(_){}
+}
+window.addEventListener("error",event=>reportPixelPassClientError(event.message||"Browser application error",[event.filename,event.lineno?"line "+event.lineno:""].filter(Boolean).join(" · ")));
+window.addEventListener("unhandledrejection",event=>reportPixelPassClientError(event.reason?.message||String(event.reason||"Unhandled application promise rejection"),"Unhandled promise rejection"));
 let photoSource="gallery",photoSessionLoggedFor=null,accountTab="overview",accountCache={profile:null,photos:[],photoCount:0,orders:[],cart:[]};
 let authMode = "signup";
 let pendingAccountAction = null;
@@ -1025,9 +1034,44 @@ function renderAccountTab(tab){
   const teamList=accountElement("div","account-stack");teamCard.appendChild(teamList);
   async function loadAdminTeam(){teamList.replaceChildren(accountElement("p","account-muted","Loading authorised administrators…"));const {data,error}=await pixelpassSupabase.rpc("pixelpass_list_super_admins");teamList.replaceChildren();if(error){teamList.appendChild(accountElement("p","auth-message error","Could not load Super Admin accounts: "+error.message));return}(data||[]).forEach(admin=>{const row=accountElement("div","admin-team-row");const info=accountElement("div","");info.append(accountElement("strong","",admin.email||admin.user_id),accountElement("small","account-muted",admin.role+" · "+new Date(admin.created_at).toLocaleDateString("en-NG")));row.appendChild(info);if(admin.user_id!==signedInUser?.id)row.appendChild(accountButton("Remove",async()=>{if(!confirm("Remove Super Admin access for "+(admin.email||admin.user_id)+"?"))return;const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:admin.email,action:"remove"});if(error){alert(error.message);return}await loadAdminTeam()},true));else row.appendChild(accountElement("span","account-muted","You"));teamList.appendChild(row)})}
   const teamForm=accountElement("div","admin-team-form");const emailInput=accountElement("input","field");emailInput.type="email";emailInput.placeholder="Existing PixelPass account email";emailInput.autocomplete="off";const addAdmin=accountButton("Add Super Admin",async()=>{const email=emailInput.value.trim();if(!email){alert("Enter the account email address.");return}addAdmin.disabled=true;addAdmin.textContent="Adding…";try{const {error}=await pixelpassSupabase.rpc("pixelpass_manage_super_admin",{target_email:email,action:"add"});if(error)throw error;emailInput.value="";await loadAdminTeam();alert("Super Admin access added.")}catch(error){alert(error.message||"Could not add this Super Admin.")}finally{addAdmin.disabled=false;addAdmin.textContent="Add Super Admin"}});const fieldLabel=accountElement("label","auth-label","Add an existing account");fieldLabel.appendChild(emailInput);teamForm.append(fieldLabel,addAdmin);teamCard.appendChild(teamForm);host.appendChild(teamCard);loadAdminTeam();
+  const securityCard=accountCard("Security & Activity Monitoring","Review important platform changes and app errors. Database changes are recorded automatically with the administrator and timestamp; sensitive customer values are not copied into the audit log.");securityCard.id="admin-security";
+  const securityControls=accountElement("div","account-row");
+  const enableAlerts=accountButton("Enable desktop alerts",async()=>{
+   if(!("Notification" in window)){alert("This browser does not support desktop notifications.");return}
+   const permission=await Notification.requestPermission();
+   if(permission==="granted"){enableAlerts.textContent="Desktop alerts enabled";alert("PixelPass alerts are enabled for this browser while it is open.")}
+   else alert("Notifications were not enabled. You can allow them in your browser site settings.");
+  },true);
+  const refreshEvents=accountButton("Refresh activity",()=>loadSecurityEvents(),true);
+  securityControls.append(enableAlerts,refreshEvents);securityCard.appendChild(securityControls);
+  const eventStatus=accountElement("p","account-muted","Loading security events…");securityCard.appendChild(eventStatus);
+  const eventList=accountElement("div","account-stack");securityCard.appendChild(eventList);host.appendChild(securityCard);
+  async function loadSecurityEvents(){
+   eventStatus.textContent="Checking recent activity…";eventList.replaceChildren();
+   const {data,error}=await pixelpassSupabase.from("pixelpass_security_events").select("id,event_type,severity,actor_user_id,source_table,record_id,action,changed_columns,summary,details,created_at").order("created_at",{ascending:false}).limit(100);
+   if(error){eventStatus.textContent="Security events could not be loaded: "+error.message;return}
+   eventStatus.textContent=(data?.length||0)+" recent event(s).";
+   if(!data?.length){eventList.appendChild(accountElement("div","account-empty","No security or activity events have been recorded yet."));return}
+   data.forEach(item=>{
+    const row=accountElement("div","admin-order-card"),head=accountElement("div","admin-order-summary"),info=accountElement("div","admin-order-heading");
+    info.append(accountElement("strong","",item.summary||"Platform activity"),accountElement("span","account-muted",(item.severity||"info").toUpperCase()+" · "+(item.source_table||item.event_type||"event")));
+    info.appendChild(accountElement("small","account-muted",new Date(item.created_at).toLocaleString("en-NG",{dateStyle:"full",timeStyle:"short",timeZone:"Africa/Lagos"})));
+    head.appendChild(info);row.appendChild(head);
+    const detail=accountElement("div","admin-order-body"),changes=(item.changed_columns||[]).join(", ");
+    [["Event",item.event_type],["Action",item.action],["Affected record",item.record_id],["Changed fields",changes||"Not specified"],["Administrator / user ID",item.actor_user_id||"System / automated"],["Details",item.details]].forEach(([label,value])=>{if(value){const line=accountElement("div","admin-order-detail-row");line.append(accountElement("span","account-muted",label),accountElement("strong","",String(value)));detail.appendChild(line)}});
+    row.appendChild(detail);eventList.appendChild(row);
+   });
+  }
+  loadSecurityEvents();
+  if(window.pixelpassSecurityChannel){pixelpassSupabase.removeChannel(window.pixelpassSecurityChannel);window.pixelpassSecurityChannel=null}
+  window.pixelpassSecurityChannel=pixelpassSupabase.channel("pixelpass-security-events-"+signedInUser.id)
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"pixelpass_security_events"},payload=>{
+    loadSecurityEvents();const item=payload.new||{};
+    if(item.actor_user_id!==signedInUser?.id&&"Notification" in window&&Notification.permission==="granted"){try{new Notification("PixelPass security alert",{body:item.summary||"A new platform event was recorded."})}catch(_){}}
+   }).subscribe();
   const adminNav=document.querySelector(".admin-dashboard-nav");
   const showAdminPage=(pageId)=>{
-   const pages=["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team"];
+   const pages=["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team","admin-security"];
    pages.forEach(id=>{const page=$(id);if(page)page.hidden=id!==pageId});
    adminNav?.querySelectorAll("[data-admin-jump]").forEach(button=>{
     const active=button.dataset.adminJump===pageId;
@@ -1273,7 +1317,7 @@ document.querySelector(".admin-dashboard-nav").addEventListener("click",event=>{
  if(!button)return;
  const page=$(button.dataset.adminJump);
  if(!page)return;
- ["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team"].forEach(id=>{const section=$(id);if(section)section.hidden=id!==button.dataset.adminJump});
+ ["admin-overview","admin-orders","admin-payments","admin-batches","admin-pricing","admin-team","admin-security"].forEach(id=>{const section=$(id);if(section)section.hidden=id!==button.dataset.adminJump});
  document.querySelectorAll(".admin-dashboard-nav [data-admin-jump]").forEach(item=>{
   const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-current",active?"page":"false");
  });

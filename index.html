@@ -1048,7 +1048,7 @@ function renderAccountTab(tab){
   const eventList=accountElement("div","account-stack");securityCard.appendChild(eventList);host.appendChild(securityCard);
   async function loadSecurityEvents(){
    eventStatus.textContent="Checking recent activity…";eventList.replaceChildren();
-   const {data,error}=await pixelpassSupabase.from("pixelpass_security_events").select("id,event_type,severity,actor_user_id,source_table,record_id,action,changed_columns,summary,details,created_at").order("created_at",{ascending:false}).limit(100);
+   const {data,error}=await pixelpassSupabase.from("pixelpass_security_events").select("id,event_type,severity,actor_user_id,actor_email,source_table,record_id,action,changed_columns,summary,details,created_at").order("created_at",{ascending:false}).limit(100);
    if(error){eventStatus.textContent="Security events could not be loaded: "+error.message;return}
    eventStatus.textContent=(data?.length||0)+" recent event(s).";
    if(!data?.length){eventList.appendChild(accountElement("div","account-empty","No security or activity events have been recorded yet."));return}
@@ -1058,7 +1058,7 @@ function renderAccountTab(tab){
     info.appendChild(accountElement("small","account-muted",new Date(item.created_at).toLocaleString("en-NG",{dateStyle:"full",timeStyle:"short",timeZone:"Africa/Lagos"})));
     head.appendChild(info);row.appendChild(head);
     const detail=accountElement("div","admin-order-body"),changes=(item.changed_columns||[]).join(", ");
-    [["Event",item.event_type],["Action",item.action],["Affected record",item.record_id],["Changed fields",changes||"Not specified"],["Administrator / user ID",item.actor_user_id||"System / automated"],["Details",item.details]].forEach(([label,value])=>{if(value){const line=accountElement("div","admin-order-detail-row");line.append(accountElement("span","account-muted",label),accountElement("strong","",String(value)));detail.appendChild(line)}});
+    [["Event",item.event_type],["Action",item.action],["Affected record",item.record_id],["Changed fields",changes||"Not specified"],["Performed by",item.actor_email||item.actor_user_id||"System / automated"],["Details",item.details]].forEach(([label,value])=>{if(value){const line=accountElement("div","admin-order-detail-row");line.append(accountElement("span","account-muted",label),accountElement("strong","",String(value)));detail.appendChild(line)}});
     row.appendChild(detail);eventList.appendChild(row);
    });
   }

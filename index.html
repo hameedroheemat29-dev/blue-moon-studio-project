@@ -792,6 +792,8 @@ function renderAccountTab(tab){
    heading.appendChild(accountElement("strong","",order.order_number||"PixelPass order"));
    const status=(order.status||"unknown").replace(/_/g," ");
    heading.appendChild(accountElement("span","account-muted",status+" · "+(order.currency==="NGN"?"₦":"")+Number(order.total_amount||0).toLocaleString("en-NG")));
+   const orderDateLabel=order.created_at?new Intl.DateTimeFormat("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"}).format(new Date(order.created_at)):"Order date unavailable";
+   heading.appendChild(accountElement("small","account-muted",orderDateLabel));
    summary.appendChild(heading);
    summary.appendChild(accountElement("span","account-muted customer-order-hint","View details"));
    orderCard.appendChild(summary);
@@ -807,7 +809,7 @@ function renderAccountTab(tab){
    addDetail("Order status",status);
    addDetail("Total amount",(order.currency==="NGN"?"₦":"")+Number(order.total_amount||0).toLocaleString("en-NG"));
    addDetail("Passport copies",item.copies);
-   addDetail("Order date",order.created_at?new Date(order.created_at).toLocaleString("en-NG"):"Not available");
+   addDetail("Order date",order.created_at?new Intl.DateTimeFormat("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"}).format(new Date(order.created_at)):"Not available");
    addDetail("Name",order.customer_name);
    addDetail("Phone",order.customer_phone);
    addDetail("Email",order.customer_email);
@@ -878,6 +880,8 @@ function renderAccountTab(tab){
    const heading=accountElement("div","admin-order-heading");
    heading.appendChild(accountElement("strong","",order.order_number||"Order"));
    heading.appendChild(accountElement("span","account-muted",(order.status||"unknown")+" · ₦"+Number(order.total_amount||0).toLocaleString("en-NG")));
+   const orderDateLabel=order.created_at?new Intl.DateTimeFormat("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"}).format(new Date(order.created_at)):"Order date unavailable";
+   heading.appendChild(accountElement("small","account-muted",orderDateLabel));
    summary.appendChild(heading);orderCard.appendChild(summary);
    const body=accountElement("div","admin-order-body");
    const customerPhotos=accountElement("div","admin-customer-photos");
@@ -947,7 +951,7 @@ function renderAccountTab(tab){
    addDetail("Payment channel",order.payment_channel);
    addDetail("Payment reference",order.payment_reference);
    addDetail("Paid at",order.paid_at?new Date(order.paid_at).toLocaleString():"Not paid/confirmed");
-   addDetail("Order date",order.created_at?new Date(order.created_at).toLocaleString():"Unknown");
+   addDetail("Order date",order.created_at?new Intl.DateTimeFormat("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"}).format(new Date(order.created_at)):"Unknown");
    const statusLabel=accountElement("label","auth-label","Update order status");
    const statusSelect=accountElement("select","field");
    statusOptions.forEach(([value,label])=>{const option=accountElement("option","",label);option.value=value;statusSelect.appendChild(option)});

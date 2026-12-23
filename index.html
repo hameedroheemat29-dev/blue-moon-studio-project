@@ -566,7 +566,8 @@ let authMode = "signup";
 let pendingAccountAction = null;
 let signedInUser = null;
 let isPixelPassSuperAdmin = false;
-let printPricing = {price_per_sheet:2000,photos_per_sheet:32,currency:"NGN"};
+let printPricing = {price_per_sheet:2000,photos_per_sheet:32,currency:"NGN",copy_price_overrides:{}};
+function getPrintPriceForCopies(copies){const count=Math.max(1,Math.floor(Number(copies)||1)),overrides=printPricing.copy_price_overrides||{};const custom=overrides[String(count)];if(custom!==undefined&&custom!==null&&custom!==""&&Number.isFinite(Number(custom)))return Math.max(0,Number(custom));return Math.ceil(count/Math.max(1,Number(printPricing.photos_per_sheet)||32))*Number(printPricing.price_per_sheet||0)}
 
 function setAuthMessage(message, isError=false) {
  const node=$("authMessage");node.textContent=message;node.hidden=!message;
@@ -840,33 +841,33 @@ function renderAccountTab(tab){
   const copiesLabel=accountElement("label","auth-label","Passport photos per A4 sheet");
   const copiesInput=accountElement("input","field");copiesInput.type="number";copiesInput.min="1";copiesInput.max="32";copiesInput.step="1";copiesInput.required=true;copiesInput.value=String(printPricing.photos_per_sheet);
   copiesGroup.append(copiesLabel,copiesInput);priceGrid.append(priceGroup,copiesGroup);card.appendChild(priceGrid);
-  const listHeading=accountElement("h3","admin-price-list-title","Customer copy price guide");
-  const listNote=accountElement("p","account-muted","Prices below are calculated from the A4 sheet price. Quantities above one sheet include the next full sheet charge, matching the current checkout calculation.");
+  const listHeading=accountElement("h3","admin-price-list-title","Editable customer copy price list");
+  const listNote=accountElement("p","account-muted","Set a separate checkout price for each copy quantity. Unchanged quantities use the A4 sheet price.");
   const priceTable=accountElement("div","admin-copy-price-grid");
+  let copyPriceDraft={...(printPricing.copy_price_overrides||{})};
   const renderCopyPrices=()=>{
    priceTable.replaceChildren();
    const head=accountElement("div","admin-copy-price-row admin-copy-price-head");
-   head.append(accountElement("span","","Passport copies"),accountElement("span","","A4 sheets"),accountElement("span","","Customer price"));
-   priceTable.appendChild(head);
-   const perSheet=Math.max(1,Number(copiesInput.value)||32),sheetPrice=Math.max(0,Number(priceInput.value)||0);
+   head.append(accountElement("span","","Passport copies"),accountElement("span","","A4 sheets"),accountElement("span","","Customer price (₦)"));priceTable.appendChild(head);
+   const perSheet=Math.max(1,Number(copiesInput.value)||32);
    for(let copies=1;copies<=32;copies++){
     const sheets=Math.ceil(copies/perSheet),row=accountElement("div","admin-copy-price-row");
-    row.append(accountElement("strong","",copies+" "+(copies===1?"copy":"copies")),accountElement("span","",String(sheets)),accountElement("strong","","₦"+(sheets*sheetPrice).toLocaleString("en-NG")));
-    priceTable.appendChild(row);
+    const priceField=accountElement("input","field admin-copy-price-input");priceField.type="number";priceField.min="0";priceField.step="50";priceField.inputMode="numeric";priceField.setAttribute("aria-label",copies+" copies price");
+    priceField.value=String(copyPriceDraft[String(copies)]??(sheets*Math.max(0,Number(priceInput.value)||0)));
+    priceField.addEventListener("input",()=>{copyPriceDraft[String(copies)]=priceField.value;});
+    row.append(accountElement("strong","",copies+" "+(copies===1?"copy":"copies")),accountElement("span","",String(sheets)),priceField);priceTable.appendChild(row);
    }
   };
-  priceInput.addEventListener("input",renderCopyPrices);copiesInput.addEventListener("input",renderCopyPrices);renderCopyPrices();
-  card.append(listHeading,listNote,priceTable);
+  priceInput.addEventListener("input",renderCopyPrices);copiesInput.addEventListener("input",renderCopyPrices);renderCopyPrices();card.append(listHeading,listNote,priceTable);
   const save=accountButton("Save pricing changes",async()=>{
    const price=Number(priceInput.value),perSheet=Number(copiesInput.value);
    if(!Number.isInteger(price)||price<0||!Number.isInteger(perSheet)||perSheet<1||perSheet>32){alert("Enter a valid price and between 1 and 32 photos per A4 sheet.");return}
+   const overrides={};for(let copies=1;copies<=32;copies++){const raw=copyPriceDraft[String(copies)];if(raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))&&Number(raw)>=0){const fallback=Math.ceil(copies/perSheet)*price;if(Number(raw)!==fallback)overrides[String(copies)]=Math.round(Number(raw));}}
    save.disabled=true;save.textContent="Saving…";
-   const {data,error}=await pixelpassSupabase.from("pixelpass_pricing").update({price_per_sheet:price,photos_per_sheet:perSheet,updated_at:new Date().toISOString()}).eq("id",1).select("price_per_sheet,photos_per_sheet,currency").maybeSingle();
+   const {data,error}=await pixelpassSupabase.from("pixelpass_pricing").update({price_per_sheet:price,photos_per_sheet:perSheet,copy_price_overrides:overrides,updated_at:new Date().toISOString()}).eq("id",1).select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").maybeSingle();
    if(error||!data){alert(error?.message||"Pricing was not updated. Check your super admin access.");save.disabled=false;save.textContent="Save pricing changes";return}
-   printPricing=data;updatePhotoPrintEstimate();renderCopyPrices();alert("PixelPass print pricing has been updated.");save.disabled=false;save.textContent="Save pricing changes";
-  });
-  card.appendChild(save);
-  card.appendChild(accountElement("p","account-muted","This guide reflects the existing checkout rule: each full or partial A4 sheet is charged at the configured sheet price. Customers cannot edit pricing."));host.appendChild(card);
+   printPricing=data;copyPriceDraft={...(data.copy_price_overrides||{})};updatePhotoPrintEstimate();renderCopyPrices();alert("Passport copy prices and A4 sheet settings have been saved.");save.disabled=false;save.textContent="Save pricing changes";
+  });card.appendChild(save);card.appendChild(accountElement("p","account-muted","Saved prices are used by customer print estimates and checkout. Only authorised Super Admins can change them."));host.appendChild(card);
   const ordersCard=accountCard("Order Management","View customer contact details, delivery addresses, GPS coordinates, print quantities and payment information. The newest 100 orders are shown.");ordersCard.id="admin-orders";
   ordersCard.appendChild(accountElement("p","account-muted",accountCache.orders.length+" order(s) loaded"));
   if(!accountCache.orders.length)ordersCard.appendChild(accountElement("p","account-muted","No customer orders have been placed yet."));
@@ -992,17 +993,13 @@ function renderAccountTab(tab){
       const {data:signed}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,3600);
       if(signed?.signedUrl){const img=accountElement("img","admin-batch-photo");img.alt="Batch B"+batch.batch_number+" photo "+entry.slot_number;img.src=signed.signedUrl;tile.appendChild(img)}
      }
-     tile.appendChild(accountElement("strong","","Slot "+entry.slot_number));
-     tile.appendChild(accountElement("small","",entry.orders?.order_number||"Order"));
-     tile.appendChild(accountElement("small","",entry.orders?.customer_name||"Customer"));
-     tile.appendChild(accountElement("small","",entry.orders?.customer_phone||""));
      grid.appendChild(tile);
     }
     content.appendChild(grid);
     const controls=accountElement("div","account-row");
     const printBatch=accountButton("Print this A4 batch",()=>{
      const images=[...grid.querySelectorAll("img")];
-     const html='<!doctype html><html><head><meta charset="utf-8"><title>PixelPass Batch B'+batch.batch_number+'</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial}.sheet{width:210mm;height:297mm;padding:8mm;display:grid;grid-template-columns:repeat(4,25mm);grid-auto-rows:32mm;gap:1.5mm;align-content:center;justify-content:center}.tile{width:25mm;height:32mm;overflow:hidden;border:.2mm dashed #999}.tile img{width:100%;height:100%;object-fit:cover}@media screen{body{background:#eee}.sheet{margin:12px auto;background:white;box-shadow:0 2px 12px #aaa}}</style></head><body><main class="sheet">'+images.map(img=>'<div class="tile"><img src="'+img.src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"></div>').join("")+'</main><scr'+'ipt>window.onload=()=>setTimeout(()=>window.print(),500)</scr'+'ipt></body></html>';
+     const html='<!doctype html><html><head><meta charset="utf-8"><title>PixelPass Batch B'+batch.batch_number+'</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial}.sheet{width:210mm;height:297mm;padding:0;display:grid;grid-template-columns:repeat(4,25mm);grid-auto-rows:32mm;gap:0;align-content:center;justify-content:center}.tile{width:25mm;height:32mm;overflow:hidden;border:0;margin:0;padding:0}.tile img{display:block;width:100%;height:100%;object-fit:cover;border:0;margin:0;padding:0}@media screen{body{background:#eee}.sheet{margin:12px auto;background:white;box-shadow:0 2px 12px #aaa}}</style></head><body><main class="sheet">'+images.map(img=>'<div class="tile"><img src="'+img.src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"></div>').join("")+'</main><scr'+'ipt>window.onload=()=>setTimeout(()=>window.print(),500)</scr'+'ipt></body></html>';
      const win=window.open("","_blank");if(!win){alert("Allow pop-ups to print the batch.");return}win.document.open();win.document.write(html);win.document.close();
     });
     controls.appendChild(printBatch);
@@ -1063,7 +1060,7 @@ function updatePhotoPrintEstimate(){
  for(let i=0;i<Math.min(copies,perSheet);i++){const img=accountElement("img","");img.alt="Passport print copy "+(i+1);img.src=selectedPrintPhoto?.signed_url||"";preview.appendChild(img)}
 }
 async function loadPrintPricing(){
- const {data,error}=await pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency").eq("id",1).maybeSingle();
+ const {data,error}=await pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").eq("id",1).maybeSingle();
  if(!error&&data)printPricing=data;return printPricing;
 }
 async function openPhotoPrintDialog(photo){
@@ -1173,7 +1170,7 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   const price=Number(printPricing.price_per_sheet),perSheet=Math.max(1,Number(printPricing.photos_per_sheet)||0);
   if(!Number.isFinite(price)||price<1||perSheet<1)throw new Error("Print pricing is unavailable. Please try again shortly.");
   const copies=Math.max(1,Number($("printCopiesSelect").value)||1);
-  const sheets=Math.ceil(copies/perSheet),total=sheets*price;
+  const total=getPrintPriceForCopies(copies);
   const gpsLatitude=gpsCoords?.latitude??null,gpsLongitude=gpsCoords?.longitude??null;
   const snapshot=JSON.stringify({user_id:session.user.id,name,phone:normalizedPhone,email:email||null,enteredLocation,gpsDetectedAddress,gpsLatitude,gpsLongitude,latitude,longitude,source:deliveryLocationSource,accuracy:deliveryGpsAccuracy,copies,photo: selectedPrintPhoto?.id||null});
   let orderId=null;
@@ -1243,7 +1240,7 @@ async function openAccountDashboard(tab="overview"){
   pixelpassSupabase.from("orders").select("id,user_id,order_number,status,total_amount,currency,created_at,customer_name,customer_phone,customer_email,delivery_address,customer_entered_address,gps_detected_address,delivery_latitude,delivery_longitude,gps_latitude,gps_longitude,delivery_location_source,delivery_gps_accuracy_m,delivery_location_confirmed,payment_reference,paid_at,payment_channel,items").order("created_at",{ascending:false}).limit(100),
   pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50),
   pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",signedInUser.id).maybeSingle(),
-  pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency").eq("id",1).maybeSingle()
+  pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").eq("id",1).maybeSingle()
  ]);
  if(profile.error||photos.error||orders.error||cart.error){const errorHost=adminView?$("adminContent"):$("accountContent");errorHost.textContent="We couldn't load the dashboard data. Please refresh and try again.";return}
  isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";

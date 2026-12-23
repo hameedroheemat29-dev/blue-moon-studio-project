@@ -1161,7 +1161,7 @@ function renderAccountTab(tab){
     row.appendChild(detail);eventList.appendChild(row);
    });
   }
-  loadSecurityEvents();
+  window.pixelpassSecurityEventsLoaded=loadSecurityEvents();
   if(window.pixelpassSecurityChannel){pixelpassSupabase.removeChannel(window.pixelpassSecurityChannel);window.pixelpassSecurityChannel=null}
   window.pixelpassSecurityChannel=pixelpassSupabase.channel("pixelpass-security-events-"+signedInUser.id)
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"pixelpass_security_events"},payload=>{

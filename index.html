@@ -84,6 +84,14 @@
 #adminContent>.account-card[hidden]{display:none!important}
 #adminContent{max-height:min(72vh,850px);overflow-y:auto;overscroll-behavior:contain}
 @media(min-width:900px){.admin-dashboard-panel{padding:24px}.admin-dashboard-nav{gap:10px}}
+
+.admin-price-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:18px;margin:14px 0 24px;border:1px solid var(--line);border-radius:16px;background:var(--surface,rgba(127,127,127,.05))}
+.admin-price-field{min-width:0}
+.admin-price-list-title{margin:22px 0 6px;font-size:1.08rem}
+.admin-copy-price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:14px 0 22px}
+.admin-copy-price-row{display:grid;grid-template-columns:1.2fr .7fr 1fr;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid var(--line);font-size:.92rem}
+.admin-copy-price-head{position:sticky;top:0;background:var(--surface,#fff);font-weight:700;border-top:1px solid var(--line)}
+@media(max-width:620px){.admin-copy-price-grid{grid-template-columns:1fr}.admin-copy-price-row{grid-template-columns:1.2fr .7fr 1fr}}
 </style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><button type="button" class="welcome-cta" id="welcomeStartBtn">Get started <span aria-hidden="true">→</span></button><div class="welcome-note">A simpler way to get photo-ready.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -822,21 +830,43 @@ function renderAccountTab(tab){
   const paidOrders=accountCache.orders.filter(order=>order.status==="paid");const revenue=paidOrders.reduce((sum,order)=>sum+Number(order.total_amount||0),0);
   const metricGrid=accountElement("div","admin-metric-grid");
   [[accountCache.orders.length,"Orders"],[paidOrders.length,"Paid orders"],["₦"+revenue.toLocaleString("en-NG"),"Confirmed revenue"],[accountCache.orders.filter(order=>!["paid","completed","cancelled","failed"].includes(order.status)).length,"Awaiting / active"]].forEach(([value,label])=>{const tile=accountElement("div","admin-metric");tile.append(accountElement("strong","",String(value)),accountElement("span","",label));metricGrid.appendChild(tile)});overview.appendChild(metricGrid);host.appendChild(overview);
-  const card=accountCard("Pricing controls","Only authorised PixelPass super admins can change customer-facing print prices.");card.id="admin-pricing";
+  const card=accountCard("Passport printing price list","Set the standard A4 sheet price and see the customer price for different copy quantities. Only authorised Super Admins can change these settings.");card.id="admin-pricing";
+  const priceGrid=accountElement("div","admin-price-settings");
+  const priceGroup=accountElement("div","admin-price-field");
   const priceLabel=accountElement("label","auth-label","Price per A4 sheet (₦)");
   const priceInput=accountElement("input","field");priceInput.type="number";priceInput.min="0";priceInput.step="50";priceInput.required=true;priceInput.value=String(printPricing.price_per_sheet);
-  const copiesLabel=accountElement("label","auth-label","Passport photos per sheet");
+  priceGroup.append(priceLabel,priceInput);
+  const copiesGroup=accountElement("div","admin-price-field");
+  const copiesLabel=accountElement("label","auth-label","Passport photos per A4 sheet");
   const copiesInput=accountElement("input","field");copiesInput.type="number";copiesInput.min="1";copiesInput.max="32";copiesInput.step="1";copiesInput.required=true;copiesInput.value=String(printPricing.photos_per_sheet);
+  copiesGroup.append(copiesLabel,copiesInput);priceGrid.append(priceGroup,copiesGroup);card.appendChild(priceGrid);
+  const listHeading=accountElement("h3","admin-price-list-title","Customer copy price guide");
+  const listNote=accountElement("p","account-muted","Prices below are calculated from the A4 sheet price. Quantities above one sheet include the next full sheet charge, matching the current checkout calculation.");
+  const priceTable=accountElement("div","admin-copy-price-grid");
+  const renderCopyPrices=()=>{
+   priceTable.replaceChildren();
+   const head=accountElement("div","admin-copy-price-row admin-copy-price-head");
+   head.append(accountElement("span","","Passport copies"),accountElement("span","","A4 sheets"),accountElement("span","","Customer price"));
+   priceTable.appendChild(head);
+   const perSheet=Math.max(1,Number(copiesInput.value)||32),sheetPrice=Math.max(0,Number(priceInput.value)||0);
+   for(let copies=1;copies<=32;copies++){
+    const sheets=Math.ceil(copies/perSheet),row=accountElement("div","admin-copy-price-row");
+    row.append(accountElement("strong","",copies+" "+(copies===1?"copy":"copies")),accountElement("span","",String(sheets)),accountElement("strong","","₦"+(sheets*sheetPrice).toLocaleString("en-NG")));
+    priceTable.appendChild(row);
+   }
+  };
+  priceInput.addEventListener("input",renderCopyPrices);copiesInput.addEventListener("input",renderCopyPrices);renderCopyPrices();
+  card.append(listHeading,listNote,priceTable);
   const save=accountButton("Save pricing changes",async()=>{
    const price=Number(priceInput.value),perSheet=Number(copiesInput.value);
    if(!Number.isInteger(price)||price<0||!Number.isInteger(perSheet)||perSheet<1||perSheet>32){alert("Enter a valid price and between 1 and 32 photos per A4 sheet.");return}
    save.disabled=true;save.textContent="Saving…";
    const {data,error}=await pixelpassSupabase.from("pixelpass_pricing").update({price_per_sheet:price,photos_per_sheet:perSheet,updated_at:new Date().toISOString()}).eq("id",1).select("price_per_sheet,photos_per_sheet,currency").maybeSingle();
    if(error||!data){alert(error?.message||"Pricing was not updated. Check your super admin access.");save.disabled=false;save.textContent="Save pricing changes";return}
-   printPricing=data;updatePhotoPrintEstimate();alert("PixelPass print pricing has been updated.");save.disabled=false;save.textContent="Save pricing changes";
+   printPricing=data;updatePhotoPrintEstimate();renderCopyPrices();alert("PixelPass print pricing has been updated.");save.disabled=false;save.textContent="Save pricing changes";
   });
-  card.append(priceLabel,priceInput,copiesLabel,copiesInput,save);
-  card.appendChild(accountElement("p","account-muted","Customers can view the active price when choosing print copies. Their accounts cannot edit this setting."));host.appendChild(card);
+  card.appendChild(save);
+  card.appendChild(accountElement("p","account-muted","This guide reflects the existing checkout rule: each full or partial A4 sheet is charged at the configured sheet price. Customers cannot edit pricing."));host.appendChild(card);
   const ordersCard=accountCard("Order Management","View customer contact details, delivery addresses, GPS coordinates, print quantities and payment information. The newest 100 orders are shown.");ordersCard.id="admin-orders";
   ordersCard.appendChild(accountElement("p","account-muted",accountCache.orders.length+" order(s) loaded"));
   if(!accountCache.orders.length)ordersCard.appendChild(accountElement("p","account-muted","No customer orders have been placed yet."));

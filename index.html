@@ -943,7 +943,18 @@ function renderAccountTab(tab){
   const overview=accountCard("Administration overview","A private workspace for PixelPass operations. Customer account features remain in the separate My Account area.");overview.id="admin-overview";
   const paidOrders=accountCache.orders.filter(order=>order.status==="paid");const revenue=paidOrders.reduce((sum,order)=>sum+Number(order.total_amount||0),0);
   const metricGrid=accountElement("div","admin-metric-grid");
-  [[accountCache.orders.length,"Orders"],[paidOrders.length,"Paid orders"],["₦"+revenue.toLocaleString("en-NG"),"Confirmed revenue"],[accountCache.orders.filter(order=>!["paid","completed","cancelled","failed"].includes(order.status)).length,"Awaiting / active"]].forEach(([value,label])=>{const tile=accountElement("div","admin-metric");tile.append(accountElement("strong","",String(value)),accountElement("span","",label));metricGrid.appendChild(tile)});overview.appendChild(metricGrid);host.appendChild(overview);
+  [[accountCache.orders.length,"Orders"],[paidOrders.length,"Paid orders"],["₦"+revenue.toLocaleString("en-NG"),"Confirmed revenue"],[accountCache.orders.filter(order=>!["paid","completed","cancelled","failed"].includes(order.status)).length,"Awaiting / active"]].forEach(([value,label])=>{const tile=accountElement("div","admin-metric");tile.append(accountElement("strong","",String(value)),accountElement("span","",label));metricGrid.appendChild(tile)});
+  const registeredUsersValue=accountElement("strong","","Loading…"),activeUsersValue=accountElement("strong","","Loading…");
+  const registeredUsersTile=accountElement("div","admin-metric");registeredUsersTile.append(registeredUsersValue,accountElement("span","","Registered users"));
+  const activeUsersTile=accountElement("div","admin-metric");activeUsersTile.append(activeUsersValue,accountElement("span","","Signed in within 30 days"));
+  metricGrid.append(registeredUsersTile,activeUsersTile);
+  pixelpassSupabase.rpc("pixelpass_admin_user_counts").then(({data,error})=>{
+   if(!registeredUsersTile.isConnected)return;
+   if(error||!data?.[0]){registeredUsersValue.textContent="Unavailable";activeUsersValue.textContent="Unavailable";console.warn("PixelPass user counts could not be loaded:",error?.message||"No count returned.");return;}
+   registeredUsersValue.textContent=Number(data[0].total_registered_users).toLocaleString("en-NG");
+   activeUsersValue.textContent=Number(data[0].active_last_30_days).toLocaleString("en-NG");
+  }).catch(error=>{registeredUsersValue.textContent="Unavailable";activeUsersValue.textContent="Unavailable";console.warn("PixelPass user counts failed:",error?.message||error)});
+  overview.appendChild(metricGrid);host.appendChild(overview);
   const card=accountCard("Passport printing price list","Set the standard A4 sheet price and see the customer price for different copy quantities. Only authorised Super Admins can change these settings.");card.id="admin-pricing";
   const priceGrid=accountElement("div","admin-price-settings");
   const priceGroup=accountElement("div","admin-price-field");

@@ -1746,12 +1746,15 @@ $("authForm").addEventListener("submit",async event=>{
    if(error)throw error;
    user=data.user;
    if(!data.session){
-    const alreadyRegistered=Array.isArray(user?.identities)&&user.identities.length===0;
-    updateAuthMode("login");
-    setAuthMessage(alreadyRegistered
-     ?"This email already has a PixelPass account. Sign in with your existing password, or use Forgot password if you need help accessing it."
-     :"Supabase created the account but did not return a login session. PixelPass does not require a confirmation email. Please check that Confirm email is OFF in this PixelPass project, then try signing in. If this keeps happening, contact support.");
-    return;
+    // With email confirmation disabled, immediately establish a password session
+    // rather than leaving a newly-created customer at the login screen.
+    const {data:loginData,error:loginError}=await pixelpassSupabase.auth.signInWithPassword({email,password});
+    if(loginError||!loginData?.session){
+     updateAuthMode("login");
+     setAuthMessage(loginError?.message||"Your account was created, but PixelPass could not start your session. Please sign in with the same email and password. If this continues, contact support.",true);
+     return;
+    }
+    user=loginData.user;
    }
   }else{
    const {data,error}=await pixelpassSupabase.auth.signInWithPassword({email,password});

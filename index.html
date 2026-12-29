@@ -687,7 +687,6 @@ function updateAuthMode(mode){
  $("authPassword").placeholder=mode==="signup"?"At least 8 characters":"Your PixelPass password";
  $("authSubmit").textContent=mode==="signup"?"Create account":"Sign in";
  $("forgotPasswordBtn").hidden=mode!=="login";
- $("resendConfirmationBtn").hidden=true;
  setAuthMessage("");
 }
 async function savePixelPassProfile(user){

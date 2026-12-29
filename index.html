@@ -168,7 +168,6 @@
     <label class="auth-label" for="authLocation">Order location</label><div class="auth-location-row"><textarea class="field" id="authLocation" rows="3" autocomplete="street-address" placeholder="Enter an area, town/city or LGA and state"></textarea><button class="btn alt" type="button" id="useLocationBtn">Use my location</button></div><p class="note">Enter a short place name or full address. For a short entry, PixelPass uses your GPS (with permission) to find the complete readable address. Make sure you are at the delivery location and confirm the result before submitting. © OpenStreetMap contributors.</p>
    </div>
    <div id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></div>
-   <button class="auth-secondary" id="resendConfirmationBtn" type="button" hidden>Resend confirmation email</button>
    <button class="btn" id="authSubmit" type="submit">Create account</button>
   </form>
   <button class="auth-secondary" id="authCancel" type="button">Not now</button>
@@ -1532,19 +1531,6 @@ $("authClose").onclick=closeAccountGate;
 $("authCancel").onclick=closeAccountGate;
 $("signupMode").onclick=()=>updateAuthMode("signup");
 $("loginMode").onclick=()=>updateAuthMode("login");
-$("resendConfirmationBtn").onclick=async()=>{
- const email=$("authEmail").value.trim(),button=$("resendConfirmationBtn");
- if(!email){setAuthMessage("Enter the email address you used to create your account.",true);$("authEmail").focus();return}
- button.disabled=true;button.textContent="Sending confirmation…";
- try{
-  const {error}=await pixelpassSupabase.auth.resend({type:"signup",email,options:{emailRedirectTo:"https://pixelpass-continuous.vercel.app"}});
-  if(error)throw error;
-  setAuthMessage("Confirmation email requested. Check your inbox, spam and Promotions folders. If you requested another email recently, wait before trying again.");
- }catch(error){
-  const msg=error?.message||"We couldn't resend the confirmation email.";
-  setAuthMessage(msg.includes("rate")||msg.includes("seconds")?msg+" Please wait for the cooldown to finish before trying again.":msg,true);
- }finally{button.disabled=false;button.textContent="Resend confirmation email"}
-};
 $("forgotPasswordBtn").onclick=async()=>{
  const email=$("authEmail").value.trim();
  if(!email){setAuthMessage("Enter your account email address first.",true);$("authEmail").focus();return}
@@ -1762,12 +1748,10 @@ $("authForm").addEventListener("submit",async event=>{
    user=data.user;
    if(!data.session){
     const alreadyRegistered=Array.isArray(user?.identities)&&user.identities.length===0;
-    const confirmationMessage=alreadyRegistered
-     ?"This email already has a PixelPass account. Sign in below. If you haven't confirmed it yet, use Resend confirmation email."
-     :"Your PixelPass account has been created. Please confirm your email using the link we sent you. After confirming, return here and sign in once to open your profile.";
     updateAuthMode("login");
-    $("resendConfirmationBtn").hidden=false;
-    setAuthMessage(confirmationMessage);
+    setAuthMessage(alreadyRegistered
+     ?"This email already has a PixelPass account. Sign in with your existing password, or use Forgot password if you need help accessing it."
+     :"Supabase created the account but did not return a login session. PixelPass does not require a confirmation email. Please check that Confirm email is OFF in this PixelPass project, then try signing in. If this keeps happening, contact support.");
     return;
    }
   }else{

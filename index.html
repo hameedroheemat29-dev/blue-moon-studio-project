@@ -640,7 +640,7 @@ function setAuthMessage(message, isError=false) {
 }
 async function openAccountGate(action) {
  await ensurePixelPassAuthReady();
- const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+ const {data:{session},error}=await getPixelPassSession();
  if(error)throw error;
  signedInUser=session?.user||null;
  updateHeaderAuth(signedInUser);
@@ -778,6 +778,22 @@ async function openAuthFromHeader(mode){
 }
 function updateHeaderAuth(user){
  $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;
+}
+async function getPixelPassSession(){
+ let lastResult=null;
+ for(let attempt=0;attempt<4;attempt++){
+  try{
+   lastResult=await pixelpassSupabase.auth.getSession();
+   const error=lastResult?.error;
+   const rateLimited=error&&(Number(error.status)===429||/rate.?limit|too many requests|over_request_rate_limit/i.test(error.message||""));
+   if(!rateLimited||attempt===3)return lastResult;
+  }catch(error){
+   const rateLimited=Number(error?.status)===429||/rate.?limit|too many requests|over_request_rate_limit/i.test(error?.message||"");
+   if(!rateLimited||attempt===3)throw error;
+  }
+  await new Promise(resolve=>setTimeout(resolve,800*Math.pow(2,attempt)));
+ }
+ return lastResult;
 }
 let pixelpassAuthReadyPromise=null;
 function pixelpassHadStoredAuthSession(){try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key))}catch(_){return false}}

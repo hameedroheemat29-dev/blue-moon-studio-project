@@ -1408,42 +1408,72 @@ $("photoPrintClose").onclick=()=>$("photoPrintDialog").close();
 $("photoPrintCancel").onclick=()=>$("photoPrintDialog").close();
 $("photoViewClose").onclick=()=>$("photoViewDialog").close();
 async function openAccountDashboard(tab="overview"){
- await ensurePixelPassAuthReady();
- const {data:{session},error}=await pixelpassSupabase.auth.getSession();
- if(error||!session?.user){openAuthFromHeader("login");return}
- signedInUser=session.user;updateHeaderAuth(signedInUser);
  const adminView=tab==="admin";
- $("accountEmail").textContent=signedInUser.email||"";$("accountTitle").textContent=signedInUser.user_metadata?.full_name||"My PixelPass";
- if(adminView){$("adminDashboardEmail").textContent=signedInUser.email||"";$("adminContent").textContent="Loading administration dashboard…";if(!$("adminDashboardDialog").open)$("adminDashboardDialog").showModal()}
- else{$("accountContent").textContent="Loading your account…";if(!$("accountDialog").open)$("accountDialog").showModal()}
- const [profile,photos,orders,cart,admin,pricing]=await Promise.all([
-  pixelpassSupabase.from("profiles").select("id,full_name,phone,location,avatar_url").eq("id",signedInUser.id).maybeSingle(),
-  pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,image_path,created_at",{count:"exact"}).eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(100),
-  pixelpassSupabase.from("orders").select("id,user_id,order_number,status,total_amount,currency,created_at,customer_name,customer_phone,customer_email,delivery_address,customer_entered_address,gps_detected_address,delivery_latitude,delivery_longitude,gps_latitude,gps_longitude,delivery_location_source,delivery_gps_accuracy_m,delivery_location_confirmed,payment_reference,paid_at,payment_channel,items").order("created_at",{ascending:false}).limit(100),
-  pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",signedInUser.id).order("created_at",{ascending:false}).limit(50),
-  pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",signedInUser.id).maybeSingle(),
-  pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").eq("id",1).maybeSingle()
- ]);
- if(profile.error||photos.error||orders.error||cart.error){const errorHost=adminView?$("adminContent"):$("accountContent");errorHost.textContent="We couldn't load the dashboard data. Please refresh and try again.";return}
- // Do not treat a temporary admin-table/network error as removal of Super Admin access.
- if(admin.error){
-  console.warn("PixelPass Super Admin role check failed:",admin.error.message);
-  if(adminView){$("adminContent").textContent="We couldn't verify Super Admin access just now. Your account has not been changed. Please retry in a moment.";return;}
- } else {
-  isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";
-  $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
+ const dialog=adminView?$("adminDashboardDialog"):$("accountDialog");
+ const host=adminView?$("adminContent"):$("accountContent");
+ if(adminView){$("adminDashboardEmail").textContent=signedInUser?.email||"";host.textContent="Loading administration dashboard…";}
+ else{host.textContent="Loading your account…";}
+ if(!dialog.open)dialog.showModal();
+ const timeout=(promise,label,ms=18000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" took too long. Check your connection and try again.")),ms))]);
+ try{
+  // Always read the live Supabase session. Do not trust a startup-time cached
+  // null session when a user has just completed sign-in on a mobile browser.
+  const sessionResult=await timeout(pixelpassSupabase.auth.getSession(),"Checking your sign-in session");
+  const session=sessionResult?.data?.session;
+  if(sessionResult?.error)throw sessionResult.error;
+  if(!session?.user){
+   signedInUser=null;updateHeaderAuth(null);
+   dialog.close();
+   openAuthFromHeader("login");
+   setAuthMessage("Your sign-in session was not available. Please sign in again; your account has not been deleted.",true);
+   return;
+  }
+  signedInUser=session.user;updateHeaderAuth(signedInUser);
+  $("accountEmail").textContent=signedInUser.email||"";
+  $("accountTitle").textContent=signedInUser.user_metadata?.full_name||"My PixelPass";
+  if(adminView)$("adminDashboardEmail").textContent=signedInUser.email||"";
+  const uid=signedInUser.id;
+  const results=await timeout(Promise.all([
+   pixelpassSupabase.from("profiles").select("id,full_name,phone,location,avatar_url").eq("id",uid).maybeSingle(),
+   pixelpassSupabase.from("photo_sessions").select("id,photo_type,background_color,capture_method,image_path,created_at",{count:"exact"}).eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
+   pixelpassSupabase.from("orders").select("id,user_id,order_number,status,total_amount,currency,created_at,customer_name,customer_phone,customer_email,delivery_address,customer_entered_address,gps_detected_address,delivery_latitude,delivery_longitude,gps_latitude,gps_longitude,delivery_location_source,delivery_gps_accuracy_m,delivery_location_confirmed,payment_reference,paid_at,payment_channel,items").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
+   pixelpassSupabase.from("cart_items").select("id,item_name,quantity,unit_amount,currency").eq("user_id",uid).order("created_at",{ascending:false}).limit(50),
+   pixelpassSupabase.from("pixelpass_admins").select("user_id,role").eq("user_id",uid).maybeSingle(),
+   pixelpassSupabase.from("pixelpass_pricing").select("price_per_sheet,photos_per_sheet,currency,copy_price_overrides").eq("id",1).maybeSingle()
+  ]),"Loading your account data");
+  const [profile,photos,orders,cart,admin,pricing]=results;
+  const failed=[["profile",profile],["photos",photos],["orders",orders],["cart",cart]].filter(([,r])=>r?.error);
+  if(failed.length){
+   const details=failed.map(([name,r])=>name+": "+r.error.message).join(" | ");
+   console.error("PixelPass dashboard data load failed:",details);
+   reportPixelPassDiagnostic("account_action_failure","PixelPass dashboard could not load account data",details,"critical");
+   host.replaceChildren(accountElement("p","auth-message error","PixelPass couldn't load "+failed.map(([name])=>name).join(", ")+". Your sign-in is still active. Check your connection and select Retry."));
+   host.appendChild(accountButton("Retry loading account",()=>openAccountDashboard(tab),true));
+   return;
+  }
+  if(admin.error){
+   console.warn("PixelPass Super Admin role check failed:",admin.error.message);
+   if(adminView){host.textContent="We couldn't verify Super Admin access just now. Your account has not been changed. Please retry in a moment.";host.appendChild(accountButton("Retry",()=>openAccountDashboard("admin"),true));return;}
+  }else{
+   isPixelPassSuperAdmin=!!admin.data&&admin.data.role==="super_admin";
+   $("adminDashboardButton").hidden=!isPixelPassSuperAdmin;
+  }
+  if(adminView&&!admin.error&&!isPixelPassSuperAdmin){dialog.close();alert("This signed-in account does not have Super Admin access.");return;}
+  if(pricing?.data)printPricing=pricing.data;
+  const photoRows=photos.data||[];
+  await timeout(Promise.all(photoRows.map(async photo=>{
+   if(!photo.image_path)return;
+   const {data,error}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,3600);
+   if(!error)photo.signed_url=data.signedUrl;
+  })),"Preparing your saved photos");
+  accountCache={profile:profile.data||{},photos:photoRows,photoCount:photos.count??photoRows.length,orders:orders.data||[],cart:cart.data||[]};
+  renderAccountTab(tab);
+ }catch(error){
+  console.error("PixelPass dashboard load failed:",error);
+  reportPixelPassDiagnostic("account_action_failure","PixelPass dashboard loading failed",error?.message||String(error),"critical");
+  host.replaceChildren(accountElement("p","auth-message error",error?.message||"PixelPass couldn't load your account right now. Your sign-in has not been intentionally removed."));
+  host.appendChild(accountButton("Retry loading account",()=>openAccountDashboard(tab),true));
  }
- if(adminView&&!admin.error&&!isPixelPassSuperAdmin){$("adminDashboardDialog").close();alert("This signed-in account does not have Super Admin access.");return;}
- if(pricing.data)printPricing=pricing.data;
- const photoRows=photos.data||[];
- await Promise.all(photoRows.map(async photo=>{
-  if(!photo.image_path)return;
-  const {data,error}=await pixelpassSupabase.storage.from("pixelpass-photos").createSignedUrl(photo.image_path,3600);
-  if(!error)photo.signed_url=data.signedUrl;
- }));
- accountCache={profile:profile.data||{},photos:photoRows,photoCount:photos.count??photoRows.length,orders:orders.data||[],cart:cart.data||[]};
- if(tab==="admin"&&!isPixelPassSuperAdmin)tab="overview";
- renderAccountTab(tab);
 }
 $("headerSignup").onclick=()=>openAuthFromHeader("signup");
 $("headerLogin").onclick=()=>openAuthFromHeader("login");

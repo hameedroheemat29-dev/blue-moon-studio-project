@@ -796,21 +796,31 @@ async function getPixelPassSession(){
  return lastResult;
 }
 let pixelpassAuthReadyPromise=null;
+let pixelpassAuthInitialized=false;
 function pixelpassHadStoredAuthSession(){try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key))}catch(_){return false}}
 const pixelpassStoredAuthSessionAtStartup=pixelpassHadStoredAuthSession();
 function ensurePixelPassAuthReady(){
+ if(pixelpassAuthInitialized)return Promise.resolve(signedInUser);
  if(!pixelpassAuthReadyPromise){
-  pixelpassAuthReadyPromise=pixelpassSupabase.auth.getSession().then(({data,error})=>{
+  pixelpassAuthReadyPromise=getPixelPassSession().then(({data,error})=>{
    if(error)throw error;
-   signedInUser=data?.session?.user||null;
-   updateHeaderAuth(signedInUser);
-   if(signedInUser)reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
-   if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored. The customer may be asked to sign in again.","critical");
+   // An auth event may have arrived while this request was in flight; don't overwrite it.
+   if(!pixelpassAuthInitialized){
+    signedInUser=data?.session?.user||null;
+    updateHeaderAuth(signedInUser);
+    if(signedInUser)reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
+    if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored. The customer may be asked to sign in again.","critical");
+    pixelpassAuthInitialized=true;
+   }
    return signedInUser;
   }).catch(error=>{
    console.warn("PixelPass session restore:",error?.message||error);
    reportPixelPassDiagnostic("session_restore_issue","PixelPass could not restore the saved customer session",error?.message||"Session restoration failed.","critical");
-   signedInUser=null;updateHeaderAuth(null);return null;
+   // Keep initialization retryable after transient mobile/network/rate-limit failures.
+   if(!pixelpassAuthInitialized){signedInUser=null;updateHeaderAuth(null);}
+   return signedInUser;
+  }).finally(()=>{
+   pixelpassAuthReadyPromise=null;
   });
  }
  return pixelpassAuthReadyPromise;
@@ -1531,6 +1541,7 @@ async function finishEmailConfirmationReturn(){
  await openAccountDashboard("overview");
 }
 pixelpassSupabase.auth.onAuthStateChange((event,session)=>{
+ pixelpassAuthInitialized=true;
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);
  if(event==="SIGNED_IN"&&pixelpassIsEmailConfirmationReturn){
   setTimeout(()=>finishEmailConfirmationReturn().catch(error=>console.warn("PixelPass email confirmation return:",error)),0);

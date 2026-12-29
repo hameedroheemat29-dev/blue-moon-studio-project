@@ -1383,6 +1383,7 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   if(!Number.isFinite(price)||price<1||perSheet<1)throw new Error("Print pricing is unavailable. Please try again shortly.");
   const copies=Number($("printCopiesSelect").value);
   if(![4,8,12,16,20,24,28,32].includes(copies))throw new Error("Choose a quantity from 4 to 32 in steps of 4.");
+  const sheets=Math.ceil(copies/perSheet);
   const total=getPrintPriceForCopies(copies);
   const gpsLatitude=gpsCoords?.latitude??null,gpsLongitude=gpsCoords?.longitude??null;
   const snapshot=JSON.stringify({user_id:session.user.id,name,phone:normalizedPhone,email:email||null,enteredLocation,gpsDetectedAddress,gpsLatitude,gpsLongitude,latitude,longitude,source:deliveryLocationSource,accuracy:deliveryGpsAccuracy,copies,photo: selectedPrintPhoto?.id||null});

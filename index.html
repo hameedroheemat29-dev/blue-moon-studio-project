@@ -721,7 +721,7 @@ async function savePhotoToLibrary(user){
  if(!cutoutReady||!capturedCanvas)return {ok:false,notReady:true,error:"Your photo is still processing. Wait until the editor says Photo ready, then it will be saved to My Photos."};
  let path=null;
  try{
-  const {data:{session},error:sessionError}=await pixelpassSupabase.auth.getSession();
+  const {data:{session},error:sessionError}=await getPixelPassSession();
   if(sessionError)throw sessionError;
   if(!session?.user||session.user.id!==user.id)throw new Error("Your sign-in session is not ready. Please sign in again, then retry saving.");
   // Save only the completed, background-composited passport image.
@@ -764,7 +764,7 @@ async function openAuthFromHeader(mode){
  if(!$("authDialog").open)$("authDialog").showModal();
  try{
   await ensurePixelPassAuthReady();
-  const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+  const {data:{session},error}=await getPixelPassSession();
   if(error)throw error;
   if(session?.user){
    signedInUser=session.user;updateHeaderAuth(signedInUser);
@@ -779,7 +779,11 @@ async function openAuthFromHeader(mode){
 function updateHeaderAuth(user){
  $("guestAuthActions").hidden=!!user;$("signedInActions").hidden=!user;
 }
+let pixelpassSessionCheckPromise=null;
 async function getPixelPassSession(){
+ // Share one session check across simultaneous app actions so mobile refresh-token rotation cannot race itself.
+ if(pixelpassSessionCheckPromise)return pixelpassSessionCheckPromise;
+ pixelpassSessionCheckPromise=(async()=>{
  let lastResult=null;
  for(let attempt=0;attempt<4;attempt++){
   try{
@@ -794,6 +798,9 @@ async function getPixelPassSession(){
   await new Promise(resolve=>setTimeout(resolve,800*Math.pow(2,attempt)));
  }
  return lastResult;
+ })();
+ try{return await pixelpassSessionCheckPromise}
+ finally{pixelpassSessionCheckPromise=null}
 }
 let pixelpassAuthReadyPromise=null;
 let pixelpassAuthInitialized=false;
@@ -1367,7 +1374,7 @@ $("photoOrderForm").addEventListener("submit",async event=>{
   const latitude=deliveryCoords?.latitude??null,longitude=deliveryCoords?.longitude??null;
   if((latitude===null)!==(longitude===null))throw new Error("The map coordinates are incomplete. Please use GPS again or reset the map pin.");
   if(latitude!==null&&(!Number.isFinite(Number(latitude))||!Number.isFinite(Number(longitude))))throw new Error("The selected map coordinates are invalid. Please select the location again.");
-  const {data:sessionData,error:sessionError}=await pixelpassSupabase.auth.getSession();
+  const {data:sessionData,error:sessionError}=await getPixelPassSession();
   const session=sessionData?.session;
   if(sessionError||!session?.user)throw new Error("Your sign-in session has expired. Please sign in again before placing the order.");
   status.textContent="Checking print prices…";
@@ -1444,7 +1451,7 @@ async function openAccountDashboard(tab="overview"){
  try{
   // Always read the live Supabase session. Do not trust a startup-time cached
   // null session when a user has just completed sign-in on a mobile browser.
-  const sessionResult=await timeout(pixelpassSupabase.auth.getSession(),"Checking your sign-in session");
+  const sessionResult=await timeout(getPixelPassSession(),"Checking your sign-in session");
   const session=sessionResult?.data?.session;
   if(sessionResult?.error)throw sessionResult.error;
   if(!session?.user){
@@ -1527,7 +1534,7 @@ let pixelpassAuthReturnHandled=false;
 async function finishEmailConfirmationReturn(){
  if(pixelpassAuthReturnHandled)return;
  await ensurePixelPassAuthReady();
- const {data:{session},error}=await pixelpassSupabase.auth.getSession();
+ const {data:{session},error}=await getPixelPassSession();
  if(error||!session?.user)return;
  pixelpassAuthReturnHandled=true;
  signedInUser=session.user;
@@ -1838,7 +1845,7 @@ ensurePixelPassAuthReady().then(async user=>{
  if(params.get("payment")!=="callback"||!reference)return;
  history.replaceState({},document.title,window.location.pathname);
  await ensurePixelPassAuthReady();
- const {data:{session}}=await pixelpassSupabase.auth.getSession();
+ const {data:{session}}=await getPixelPassSession();
  if(!session){alert("Payment return received. Please sign in to verify your order.");return}
  const {data,error}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"verify",reference}});
  if(error||data?.status!=="paid"){

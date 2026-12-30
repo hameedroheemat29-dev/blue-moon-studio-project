@@ -162,7 +162,38 @@
 .auth-location-row button{white-space:normal;max-width:125px}
 @media(max-width:380px){.auth-panel{padding:19px}.auth-brand{margin-bottom:22px}.auth-secure{font-size:8px}.auth-location-row{flex-direction:column}.auth-location-row button{max-width:none;width:100%}}
 
-</style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><div class="welcome-auth-actions"><button type="button" class="welcome-cta" id="welcomeStartBtn">Take a passport photo <span aria-hidden="true">→</span></button><button type="button" class="welcome-login" id="welcomeLoginBtn">Already have an account? Sign in</button></div><div class="welcome-note">Start taking your photo right away. An account is only needed when you choose to save photos or place a print order.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
+
+/* Original PixelPass welcome-page arrangement: two clear starting choices. */
+.welcome-page{place-items:start center;padding:clamp(18px,4vw,42px) clamp(16px,5vw,54px);background:radial-gradient(circle at 85% 20%,#e8eefb 0,transparent 34%),linear-gradient(145deg,#f8faff,#edf2fb)}
+.welcome-shell{width:min(100%,760px);min-height:calc(100svh - 2 * clamp(18px,4vw,42px));max-width:760px}
+.welcome-header{position:relative;min-height:48px;justify-content:space-between;letter-spacing:2px}
+.welcome-brand{display:flex;align-items:center;gap:11px}
+.welcome-menu-btn{min-height:44px;padding:0 14px;border:1px solid #dce4f2;border-radius:13px;background:#fff;color:#263d75;font-size:13px;font-weight:800;cursor:pointer}
+.welcome-menu-btn span{margin-left:7px;font-size:17px}
+.welcome-menu{position:absolute;z-index:5;right:0;top:56px;width:min(260px,85vw);padding:8px;background:#fff;border:1px solid #e0e6f1;border-radius:16px;box-shadow:0 18px 45px #263d7520;display:grid;gap:3px}
+.welcome-menu[hidden]{display:none!important}
+.welcome-menu button{width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:#314a7e;text-align:left;font-size:12px;font-weight:700;cursor:pointer}
+.welcome-menu button:hover{background:#f1f4fa}
+.welcome-main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(190px,.9fr);align-items:center;gap:clamp(18px,4vw,42px);padding:clamp(38px,8vh,82px) 0}
+.welcome-copy{max-width:520px}
+.welcome-copy h1{font-size:clamp(38px,7vw,58px);line-height:1.05;letter-spacing:-1.8px;margin:16px 0 10px}
+.welcome-copy>p{font-size:15px;line-height:1.6;margin:0 0 22px}
+.welcome-choice-list{display:grid;gap:13px;max-width:490px}
+.welcome-choice{display:flex;align-items:center;gap:13px;width:100%;min-height:90px;padding:15px;border:1px solid #dce4f1;border-radius:18px;background:#fff;color:#1d2d52;text-align:left;cursor:pointer;box-shadow:0 8px 22px #263d750b;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.welcome-choice:hover{transform:translateY(-2px);border-color:#9cadd0;box-shadow:0 13px 27px #263d7516}
+.welcome-choice-primary{border-color:#c5d2eb;background:linear-gradient(120deg,#fff,#f5f7fc)}
+.welcome-choice-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:15px;background:#edf2fb;font-size:22px}
+.welcome-choice-copy{flex:1;min-width:0}
+.welcome-choice-copy strong{display:block;font-size:14px;line-height:1.35}
+.welcome-choice-copy small{display:block;margin-top:5px;color:#78849a;font-size:11px;line-height:1.45}
+.welcome-choice-arrow{font-size:23px;color:#526a9f}
+.welcome-note{max-width:460px;margin-top:17px;font-size:11px;line-height:1.55;color:#7c879b}
+.welcome-visual{min-height:310px}
+.welcome-photo-card{width:min(220px,70%);height:295px}
+.welcome-footer{margin-top:auto}
+@media(max-width:680px){.welcome-page{padding:max(18px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom))}.welcome-shell{min-height:calc(100svh - max(38px,env(safe-area-inset-top) + env(safe-area-inset-bottom)))}.welcome-main{grid-template-columns:1fr;gap:8px;padding:clamp(48px,10vh,82px) 0 28px}.welcome-copy{max-width:none}.welcome-copy h1{font-size:clamp(39px,11vw,54px)}.welcome-choice-list{max-width:none}.welcome-choice{min-height:84px;padding:13px}.welcome-choice-copy strong{font-size:13px}.welcome-visual{display:none}.welcome-footer{padding-top:14px}.welcome-footer>span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.welcome-choice{transition:none}}
+</style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-brand"><div class="welcome-logo">P</div><span>PIXELPASS</span></div><button type="button" class="welcome-menu-btn" id="welcomeMenuBtn" aria-expanded="false" aria-controls="welcomeMenu">Menu <span aria-hidden="true">☰</span></button><nav class="welcome-menu" id="welcomeMenu" hidden><button type="button" id="welcomeLoginBtn">Sign in to your account</button><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></nav></header><main class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">I want to</h1><p>Choose how you would like to get started.</p><div class="welcome-choice-list"><button type="button" class="welcome-choice welcome-choice-primary" id="welcomeNearBtn"><span class="welcome-choice-icon" aria-hidden="true">📸</span><span class="welcome-choice-copy"><strong>Snap and print passport near me</strong><small>Take your passport photo and arrange a local print order.</small></span><span class="welcome-choice-arrow" aria-hidden="true">→</span></button><button type="button" class="welcome-choice" id="welcomeStudioBtn"><span class="welcome-choice-icon" aria-hidden="true">✦</span><span class="welcome-choice-copy"><strong>Go to digital photo studio</strong><small>Open the studio to capture, upload and edit your photo.</small></span><span class="welcome-choice-arrow" aria-hidden="true">→</span></button></div><div class="welcome-note">No account is needed to start taking or editing your photo. Sign in or create an account only when you choose an account feature or place a print order.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></main><footer class="welcome-footer"><span>Simple photos. Confident applications.</span></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
 <button class="action" id="galleryBtn"><span class="ico">🖼️</span><span class="copy"><strong>Choose from gallery</strong><small>Upload a photo already on your device</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -1575,15 +1606,19 @@ async function openAccountDashboard(tab="overview",authenticatedUser=null){
   host.appendChild(accountButton("Retry loading account",()=>openAccountDashboard(tab),true));
  }
 }
+// Original welcome-page menu is independent of authentication and studio flows.
+$("welcomeMenuBtn").addEventListener("click",()=>{const menu=$("welcomeMenu"),open=menu.hidden;menu.hidden=!open;$("welcomeMenuBtn").setAttribute("aria-expanded",String(open));});
+document.addEventListener("click",event=>{if(!event.target.closest(".welcome-header")){$("welcomeMenu").hidden=true;$("welcomeMenuBtn").setAttribute("aria-expanded","false")}});
 // One authentication entry point for welcome-page and header controls.
 document.addEventListener("click",event=>{
- const trigger=event.target.closest("#welcomeSignupBtn,#welcomeLoginBtn,#headerSignup,#headerLogin,#welcomeStartBtn");
+ const trigger=event.target.closest("#welcomeSignupBtn,#welcomeLoginBtn,#headerSignup,#headerLogin,#welcomeNearBtn,#welcomeStudioBtn");
  if(!trigger)return;
  event.preventDefault();
- if(trigger.id==="welcomeStartBtn"){
+ if(trigger.id==="welcomeNearBtn"||trigger.id==="welcomeStudioBtn"){
   $("welcomePage").hidden=true;
   $("pixelPassApp").setAttribute("aria-hidden","false");
   window.scrollTo(0,0);
+  if(trigger.id==="welcomeNearBtn")$("cameraBtn").click();
   return;
  }
  const mode=(trigger.id==="welcomeSignupBtn"||trigger.id==="headerSignup")?"signup":"login";

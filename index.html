@@ -1827,6 +1827,13 @@ async function resolveTypedLocation(value){
 }
 $("authForm").addEventListener("submit",async event=>{
  event.preventDefault();
+ if(!signedInUser){
+  const email=$("authEmail").value.trim(),password=$("authPassword").value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setAuthMessage("Enter a valid email address to continue.",true);$("authEmail").focus();return;}
+  if(!password){setAuthMessage("Enter your password to continue.",true);$("authPassword").focus();return;}
+  if(authMode==="signup"&&password.length<8){setAuthMessage("Choose a password with at least 8 characters.",true);$("authPassword").focus();return;}
+  if(authMode==="signup"&&!$("authName").value.trim()){setAuthMessage("Enter your full name to create your account.",true);$("authName").focus();return;}
+ }
  if(pendingAccountAction==="print"){
   const location=$("authLocation").value.trim();
   if(!location||/gps|coordinates|latitude|longitude/i.test(location)||/^-?\d+(?:\\.\d+)?\s*[, ]\s*-?\d+(?:\\.\d+)?$/.test(location)){

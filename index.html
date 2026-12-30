@@ -705,10 +705,7 @@ function setAuthMessage(message, isError=false) {
  node.classList.toggle("error",!!isError);
 }
 async function openAccountGate(action) {
- await ensurePixelPassAuthReady();
- const {data:{session},error}=await getPixelPassSession();
- if(error)throw error;
- signedInUser=session?.user||null;
+ signedInUser=await ensurePixelPassAuthReady()||null;
  updateHeaderAuth(signedInUser);
  if(signedInUser&&action!=="print"){performAccountAction(action);return}
  pendingAccountAction=action;
@@ -829,13 +826,11 @@ async function openAuthFromHeader(mode){
  setAuthMessage("");
  if(!showPixelPassAuthDialog())throw new Error("The account dialog is unavailable in this browser.");
  try{
-  await ensurePixelPassAuthReady();
-  const {data:{session},error}=await getPixelPassSession();
-  if(error)throw error;
-  if(session?.user){
-   signedInUser=session.user;updateHeaderAuth(signedInUser);
+  const restoredUser=await ensurePixelPassAuthReady();
+  if(restoredUser){
+   signedInUser=restoredUser;updateHeaderAuth(signedInUser);
    closeAccountGate();
-   await openAccountDashboard();
+   await openAccountDashboard("overview",restoredUser);
   }
  }catch(error){
   console.warn("PixelPass account session check:",error?.message||error);
@@ -847,50 +842,39 @@ function updateHeaderAuth(user){
 }
 let pixelpassSessionCheckPromise=null;
 async function getPixelPassSession(){
- // Share one session check across simultaneous app actions so mobile refresh-token rotation cannot race itself.
+ // One in-flight session read per page. Supabase owns refresh-token rotation;
+ // manually retrying a 429 here can amplify refresh storms on mobile browsers.
  if(pixelpassSessionCheckPromise)return pixelpassSessionCheckPromise;
- pixelpassSessionCheckPromise=(async()=>{
- let lastResult=null;
- for(let attempt=0;attempt<4;attempt++){
-  try{
-   lastResult=await pixelpassSupabase.auth.getSession();
-   const error=lastResult?.error;
-   const rateLimited=error&&(Number(error.status)===429||/rate.?limit|too many requests|over_request_rate_limit/i.test(error.message||""));
-   if(!rateLimited||attempt===3)return lastResult;
-  }catch(error){
-   const rateLimited=Number(error?.status)===429||/rate.?limit|too many requests|over_request_rate_limit/i.test(error?.message||"");
-   if(!rateLimited||attempt===3)throw error;
-  }
-  await new Promise(resolve=>setTimeout(resolve,800*Math.pow(2,attempt)));
- }
- return lastResult;
- })();
+ pixelpassSessionCheckPromise=pixelpassSupabase.auth.getSession();
  try{return await pixelpassSessionCheckPromise}
  finally{pixelpassSessionCheckPromise=null}
 }
 let pixelpassAuthReadyPromise=null;
 let pixelpassAuthInitialized=false;
+let pixelpassAuthRestoreRetryAfter=0;
 function pixelpassHadStoredAuthSession(){try{return Object.keys(localStorage).some(key=>/^sb-.+-auth-token$/.test(key))}catch(_){return false}}
 const pixelpassStoredAuthSessionAtStartup=pixelpassHadStoredAuthSession();
 function ensurePixelPassAuthReady(){
  if(pixelpassAuthInitialized)return Promise.resolve(signedInUser);
+ // Avoid repeatedly hammering Auth while a mobile connection is rate-limited.
+ if(Date.now()<pixelpassAuthRestoreRetryAfter)return Promise.resolve(signedInUser);
  if(!pixelpassAuthReadyPromise){
   pixelpassAuthReadyPromise=getPixelPassSession().then(({data,error})=>{
    if(error)throw error;
-   // An auth event may have arrived while this request was in flight; don't overwrite it.
    if(!pixelpassAuthInitialized){
     signedInUser=data?.session?.user||null;
     updateHeaderAuth(signedInUser);
     if(signedInUser)reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
-    if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored. The customer may be asked to sign in again.","critical");
+    if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored.","critical");
     pixelpassAuthInitialized=true;
    }
    return signedInUser;
   }).catch(error=>{
    console.warn("PixelPass session restore:",error?.message||error);
    reportPixelPassDiagnostic("session_restore_issue","PixelPass could not restore the saved customer session",error?.message||"Session restoration failed.","critical");
-   // Keep initialization retryable after transient mobile/network/rate-limit failures.
-   if(!pixelpassAuthInitialized){signedInUser=null;updateHeaderAuth(null);}
+   // A temporary network/rate-limit failure is not a logout. Preserve the last
+   // known user and the browser's saved session; let a later action retry.
+   pixelpassAuthRestoreRetryAfter=Date.now()+5000;
    return signedInUser;
   }).finally(()=>{
    pixelpassAuthReadyPromise=null;
@@ -1631,13 +1615,12 @@ const pixelpassIsEmailConfirmationReturn=pixelpassAuthReturnParams.has("code")||
 let pixelpassAuthReturnHandled=false;
 async function finishEmailConfirmationReturn(){
  if(pixelpassAuthReturnHandled)return;
- await ensurePixelPassAuthReady();
- const {data:{session},error}=await getPixelPassSession();
- if(error||!session?.user)return;
+ const restoredUser=await ensurePixelPassAuthReady();
+ if(!restoredUser)return;
  pixelpassAuthReturnHandled=true;
- signedInUser=session.user;
- try{await savePixelPassProfile(session.user)}catch(error){console.warn("PixelPass profile setup after email confirmation:",error.message)}
- updateHeaderAuth(session.user);
+ signedInUser=restoredUser;
+ try{await savePixelPassProfile(restoredUser)}catch(error){console.warn("PixelPass profile setup after email confirmation:",error.message)}
+ updateHeaderAuth(restoredUser);
  const cleanUrl=new URL(window.location.href);
  cleanUrl.searchParams.delete("code");
  cleanUrl.hash="";
@@ -1966,9 +1949,8 @@ ensurePixelPassAuthReady().then(async user=>{
  const params=new URLSearchParams(window.location.search),reference=params.get("reference");
  if(params.get("payment")!=="callback"||!reference)return;
  history.replaceState({},document.title,window.location.pathname);
- await ensurePixelPassAuthReady();
- const {data:{session}}=await getPixelPassSession();
- if(!session){alert("Payment return received. Please sign in to verify your order.");return}
+ const restoredUser=await ensurePixelPassAuthReady();
+ if(!restoredUser){alert("Payment return received. Please sign in to verify your order.");return}
  const {data,error}=await pixelpassSupabase.functions.invoke("paystack-checkout",{body:{action:"verify",reference}});
  if(error||data?.status!=="paid"){
   alert(data?.message||data?.error||"We couldn't confirm this payment yet. Your order remains unpaid. Open My Account → Orders to retry or contact support.");

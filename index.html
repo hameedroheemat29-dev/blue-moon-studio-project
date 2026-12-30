@@ -1539,7 +1539,7 @@ $("photoPrintStart").onclick=startSavedPhotoPrint;
 $("photoPrintClose").onclick=()=>$("photoPrintDialog").close();
 $("photoPrintCancel").onclick=()=>$("photoPrintDialog").close();
 $("photoViewClose").onclick=()=>$("photoViewDialog").close();
-async function openAccountDashboard(tab="overview"){
+async function openAccountDashboard(tab="overview",authenticatedUser=null){
  const adminView=tab==="admin";
  const dialog=adminView?$("adminDashboardDialog"):$("accountDialog");
  const host=adminView?$("adminContent"):$("accountContent");
@@ -1551,15 +1551,20 @@ async function openAccountDashboard(tab="overview"){
   Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)});
  });
  try{
-  const sessionResult=await timeout(getPixelPassSession(),"Checking your sign-in session",10000);
-  if(sessionResult?.error)throw sessionResult.error;
-  const session=sessionResult?.data?.session;
-  if(!session?.user){
+  // A just-authenticated user is already verified by signInWithPassword; use that
+  // user directly instead of making a second mobile-network session round trip.
+  let dashboardUser=authenticatedUser;
+  if(!dashboardUser){
+   const sessionResult=await timeout(getPixelPassSession(),"Checking your sign-in session",10000);
+   if(sessionResult?.error)throw sessionResult.error;
+   dashboardUser=sessionResult?.data?.session?.user||null;
+  }
+  if(!dashboardUser){
    signedInUser=null;updateHeaderAuth(null);dialog.close();openAuthFromHeader("login");
    setAuthMessage("Your sign-in session was not available. Your account has not been deleted. Please sign in again.",true);
    return;
   }
-  signedInUser=session.user;updateHeaderAuth(signedInUser);
+  signedInUser=dashboardUser;updateHeaderAuth(signedInUser);
   $("accountEmail").textContent=signedInUser.email||"";
   $("accountTitle").textContent=signedInUser.user_metadata?.full_name||"My PixelPass";
   if(adminView)$("adminDashboardEmail").textContent=signedInUser.email||"";
@@ -1955,7 +1960,7 @@ $("authForm").addEventListener("submit",async event=>{
    }else{
     updateHeaderAuth(user);
     closeAccountGate();
-    await openAccountDashboard("overview");
+    await openAccountDashboard("overview",user);
    }
  }catch(error){
   const failedType=signedInUser?"account_action_failure":(authMode==="signup"?"signup_failure":"auth_failure");

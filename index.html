@@ -511,7 +511,7 @@ async function processPhotoToTransparent(){
    if(!mask)throw new Error("The segmentation model did not return a person mask.");
    const confidence=mask.getAsFloat32Array(),bytes=new Uint8Array(confidence.length);setPhotoProgress(68,"Building the cutout…","Converting the detected person mask into a transparent image.");
    let foreground=0;
-   for(let i=0;i<confidence.length;i++){const c=Math.max(0,Math.min(1,confidence[i]));const alpha=Math.max(0,Math.min(1,(c-.31)/.36));bytes[i]=Math.round(alpha*255);if(alpha>.5)foreground++}
+   for(let i=0;i<confidence.length;i++){const c=Math.max(0,Math.min(1,confidence[i]));const t=Math.max(0,Math.min(1,(c-.12)/.36));const alpha=t*t*(3-2*t);bytes[i]=Math.round(alpha*255);if(alpha>.5)foreground++}
    const rawMask={data:bytes,width:mask.width,height:mask.height,channels:1};
    mask.close?.();result.categoryMask?.close?.();
    if(token!==processingToken)return;

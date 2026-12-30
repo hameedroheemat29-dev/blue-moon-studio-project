@@ -296,37 +296,7 @@ function showPixelPassAuthDialog(){
  }
  return opened;
 }
-function openWelcomeAuth(mode){
- const welcome=$("welcomePage"),app=$("pixelPassApp");
- if(app)app.setAttribute("aria-hidden","false");
- try{
-  const opened=showPixelPassAuthDialog();
-  if(!opened)throw new Error("The account form could not be displayed.");
-  if(welcome)welcome.hidden=true;
-  window.scrollTo(0,0);
-  // Populate the selected sign-in/create-account mode after the dialog is visible.
-  updateAuthMode(mode);
-  const result=openAuthFromHeader(mode);
-  Promise.resolve(result).catch(error=>{
-   console.error("PixelPass account form failed:",error);
-   if(welcome)welcome.hidden=true;
-   showPixelPassAuthDialog();
-   setAuthMessage("The account form is open, but the account service did not finish loading. You can still enter your details and retry.",true);
-  });
- }catch(error){
-  console.error("PixelPass account form could not open:",error);
-  if(welcome)welcome.hidden=true;
-  showPixelPassAuthDialog();
-  setAuthMessage("The account form could not open. Please try again.",true);
- }
-}
-const welcomeSignupButton=$("welcomeSignupBtn"),welcomeLoginButton=$("welcomeLoginBtn");
-if(welcomeSignupButton)welcomeSignupButton.addEventListener("click",event=>{
- event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openWelcomeAuth("signup");
-},true);
-if(welcomeLoginButton)welcomeLoginButton.addEventListener("click",event=>{
- event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openWelcomeAuth("login");
-},true);
+/* Welcome and header authentication entry points are routed through the single handler below. */
 
 let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),poseLandmarker=null,poseLandmarkerPromise=null,visionTasksModulePromise=null,visionFilesetPromise=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,autoCheckInFlight=false,autoPoseHistory=[],selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
 const colors=[["White","#FFFFFF"],["Blue","#B8D8F0"],["Grey","#D9DDE3"],["Red","#FF0000"],["Cream","#F2E8D5"]];
@@ -1617,9 +1587,27 @@ async function openAccountDashboard(tab="overview",authenticatedUser=null){
   host.appendChild(accountButton("Retry loading account",()=>openAccountDashboard(tab),true));
  }
 }
-$("welcomeStartBtn").onclick=()=>{$("welcomePage").hidden=true;$("pixelPassApp").setAttribute("aria-hidden","false");window.scrollTo(0,0)};
-$("headerSignup").onclick=()=>openAuthFromHeader("signup");
-$("headerLogin").onclick=()=>openAuthFromHeader("login");
+// One authentication entry point for welcome-page and header controls.
+document.addEventListener("click",event=>{
+ const trigger=event.target.closest("#welcomeSignupBtn,#welcomeLoginBtn,#headerSignup,#headerLogin,#welcomeStartBtn");
+ if(!trigger)return;
+ event.preventDefault();
+ if(trigger.id==="welcomeStartBtn"){
+  $("welcomePage").hidden=true;
+  $("pixelPassApp").setAttribute("aria-hidden","false");
+  window.scrollTo(0,0);
+  return;
+ }
+ const mode=(trigger.id==="welcomeSignupBtn"||trigger.id==="headerSignup")?"signup":"login";
+ $("pixelPassApp").setAttribute("aria-hidden","false");
+ $("welcomePage").hidden=true;
+ window.scrollTo(0,0);
+ openAuthFromHeader(mode).catch(error=>{
+  console.error("PixelPass authentication could not be opened:",error);
+  showPixelPassAuthDialog();
+  setAuthMessage("PixelPass couldn't open the account form. Please try again.",true);
+ });
+});
 $("accountButton").onclick=()=>openAccountDashboard();
 $("adminDashboardButton").onclick=()=>openAccountDashboard("admin");
 $("adminDashboardClose").onclick=()=>$("adminDashboardDialog").close();

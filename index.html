@@ -610,7 +610,7 @@ const pixelpassSupabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PU
 });
 const pixelpassDiagnosticLastAt={};
 async function reportPixelPassDiagnostic(eventType,summary,details="",severity="warning"){
- const allowed=["app_error","auth_failure","signup_failure","auth_success","signup_success","session_restore_issue","session_lost","account_action_failure","password_reset_failure","browser_online","uptime_down","uptime_restored"];
+ const allowed=["app_error","auth_failure","signup_failure","auth_success","signup_success","session_restored","session_restore_issue","session_lost","account_action_failure","password_reset_failure","browser_online","uptime_down","uptime_restored"];
  if(!allowed.includes(eventType))return;
  const now=Date.now();if(now-(pixelpassDiagnosticLastAt[eventType]||0)<10000)return;pixelpassDiagnosticLastAt[eventType]=now;
  const userId=signedInUser?.id||null;
@@ -620,7 +620,7 @@ async function reportPixelPassDiagnostic(eventType,summary,details="",severity="
  }catch(error){console.warn("PixelPass diagnostic could not be recorded:",error?.message||error)}
 }
 async function reportPixelPassClientError(message,details=""){
- if(!signedInUser)return;
+ // Capture browser failures even before a customer has signed in; these are often the only clues for failed account journeys.
  return reportPixelPassDiagnostic("app_error",message,details,"critical");
 }
 window.addEventListener("error",event=>reportPixelPassClientError(event.message||"Browser application error",[event.filename,event.lineno?"line "+event.lineno:""].filter(Boolean).join(" · ")));
@@ -630,6 +630,7 @@ let photoSource="gallery",photoSessionLoggedFor=null,pendingPhotoSaveUser=null,p
 let authMode = "signup";
 let pendingAccountAction = null;
 let signedInUser = null;
+let pixelpassExpectedSignOut=false;
 let isPixelPassSuperAdmin = false;
 let printPricing = {price_per_sheet:2000,photos_per_sheet:32,currency:"NGN",copy_price_overrides:{}};
 function getPrintPriceForCopies(copies){const count=Math.max(1,Math.floor(Number(copies)||1)),overrides=printPricing.copy_price_overrides||{};const custom=overrides[String(count)];if(custom!==undefined&&custom!==null&&custom!==""&&Number.isFinite(Number(custom)))return Math.max(0,Number(custom));return Math.ceil(count/Math.max(1,Number(printPricing.photos_per_sheet)||32))*Number(printPricing.price_per_sheet||0)}
@@ -1248,8 +1249,8 @@ function renderAccountTab(tab){
   const card=accountCard("Account settings","Manage your PixelPass sign-in session.");
   card.appendChild(accountElement("div","account-row","Signed in as "+(signedInUser?.email||"")));
   card.appendChild(accountButton("Sign out",async()=>{
-   const {error}=await pixelpassSupabase.auth.signOut();if(error){alert(error.message);return}
-   signedInUser=null;updateHeaderAuth(null);$("accountDialog").close();show("home");
+   pixelpassExpectedSignOut=true;const {error}=await pixelpassSupabase.auth.signOut();if(error){pixelpassExpectedSignOut=false;alert(error.message);return}
+   signedInUser=null;updateHeaderAuth(null);$("accountDialog").close();show("home");pixelpassExpectedSignOut=false;
   }));
   host.appendChild(card);
  }
@@ -1549,8 +1550,10 @@ async function finishEmailConfirmationReturn(){
  await openAccountDashboard("overview");
 }
 pixelpassSupabase.auth.onAuthStateChange((event,session)=>{
+ const hadUser=!!signedInUser;
  pixelpassAuthInitialized=true;
  signedInUser=session?.user||null;updateHeaderAuth(signedInUser);
+ if(event==="SIGNED_OUT"&&hadUser&&!pixelpassExpectedSignOut){reportPixelPassDiagnostic("session_lost","A customer session ended unexpectedly","Supabase reported a sign-out while PixelPass was not processing a customer-requested sign-out. The customer may need to sign in again.","critical");}
  if(event==="SIGNED_IN"&&pixelpassIsEmailConfirmationReturn){
   setTimeout(()=>finishEmailConfirmationReturn().catch(error=>console.warn("PixelPass email confirmation return:",error)),0);
  }

@@ -864,7 +864,11 @@ function ensurePixelPassAuthReady(){
    if(!pixelpassAuthInitialized){
     signedInUser=data?.session?.user||null;
     updateHeaderAuth(signedInUser);
-    if(signedInUser)reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
+    if(signedInUser){
+     $("welcomePage").hidden=true;
+     $("pixelPassApp").setAttribute("aria-hidden","false");
+     reportPixelPassDiagnostic("session_restored","A customer session was restored successfully","PixelPass reopened with a valid saved Supabase session.","info");
+    }
     if(!signedInUser&&pixelpassStoredAuthSessionAtStartup)reportPixelPassDiagnostic("session_restore_issue","A previously saved customer session could not be restored","A saved Supabase auth entry existed when PixelPass opened, but no signed-in user was restored.","critical");
     pixelpassAuthInitialized=true;
    }
@@ -1904,13 +1908,21 @@ $("authForm").addEventListener("submit",async event=>{
    });
    if(error)throw error;
    user=data.user;
+   // Supabase returns an empty identities array for an email already registered.
+   if(Array.isArray(user?.identities)&&user.identities.length===0){
+    updateAuthMode("login");
+    $("authEmail").value=email;
+    $("authPassword").value="";
+    setAuthMessage("An account with this email already exists. Sign in to your existing PixelPass account instead.",true);
+    $("authPassword").focus();
+    return;
+   }
    if(!data.session){
-    // With email confirmation disabled, immediately establish a password session
-    // rather than leaving a newly-created customer at the login screen.
     const {data:loginData,error:loginError}=await pixelpassSupabase.auth.signInWithPassword({email,password});
     if(loginError||!loginData?.session){
      updateAuthMode("login");
-     setAuthMessage(loginError?.message||"Your account was created, but PixelPass could not start your session. Please sign in with the same email and password. If this continues, contact support.",true);
+     $("authEmail").value=email;
+     setAuthMessage(loginError?.message||"Your account may already exist. Sign in with the same email and password instead of creating another account.",true);
      return;
     }
     user=loginData.user;

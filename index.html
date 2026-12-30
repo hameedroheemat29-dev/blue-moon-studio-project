@@ -276,21 +276,45 @@
 
 <input type="file" id="fileInput" accept="image/*"><section id="cameraScreen" class="camera-screen" aria-label="Passport photo camera"><div class="camera-top"><button id="closeCamera">Cancel</button><strong>Take your passport photo</strong><button id="flipCamera">↻</button></div><div class="camera-stage"><video id="cameraVideo" autoplay playsinline muted></video><div class="camera-guide"></div><div class="auto-status" id="autoStatus">Checking camera…</div><div class="posture-meter" id="postureMeter" data-level="bad" aria-live="polite"><div class="posture-meter-head"><span id="postureLabel">Posture check</span><strong id="postureState">Needs adjustment</strong></div><div class="posture-track"><div class="posture-fill" id="postureFill"></div></div></div></div><div class="camera-help">Keep your full head, neck and the full width of both shoulders inside the wide guide. Leave a little space above your head.</div><div class="camera-controls"><button class="camera-small" id="cameraGallery" aria-label="Choose from gallery">▧</button><button class="shutter" id="capturePhoto" aria-label="Capture photo"></button><button class="camera-small" id="cameraHelp" aria-label="Camera tips">?</button></div></section><canvas id="captureCanvas" hidden></canvas></main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0" onerror="this.onerror=null;document.write('<script src=&quot;https://unpkg.com/@supabase/supabase-js@2.89.0/dist/umd/supabase.js&quot;><\\/script>')"></script><script>const $=id=>document.getElementById(id);
+function showPixelPassAuthDialog(){
+ const dialog=$("authDialog");
+ if(!dialog)return false;
+ try{
+  if(typeof dialog.showModal==="function"&&!dialog.open)dialog.showModal();
+  else dialog.setAttribute("open","");
+ }catch(error){
+  console.warn("Native account dialog unavailable; using open fallback:",error);
+  dialog.setAttribute("open","");
+ }
+ return dialog.open||dialog.hasAttribute("open");
+}
+function openWelcomeAuth(mode){
+ const welcome=$("welcomePage"),app=$("pixelPassApp");
+ if(welcome)welcome.hidden=true;
+ if(app)app.setAttribute("aria-hidden","false");
+ window.scrollTo(0,0);
+ try{
+  const result=openAuthFromHeader(mode);
+  Promise.resolve(result).catch(error=>{
+   console.error("PixelPass account form failed:",error);
+   showPixelPassAuthDialog();
+   setAuthMessage("The account form could not finish loading. Please try again.",true);
+  });
+ }catch(error){
+  console.error("PixelPass account form could not open:",error);
+  showPixelPassAuthDialog();
+  setAuthMessage("The account form could not open. Please try again.",true);
+ }
+}
 document.addEventListener("click",event=>{
- const button=event.target.closest("#welcomeSignupBtn, #welcomeLoginBtn");
+ const target=event.target;
+ const button=target&&target.closest?target.closest("#welcomeSignupBtn, #welcomeLoginBtn"):null;
  if(!button)return;
  event.preventDefault();
- const mode=button.id==="welcomeSignupBtn"?"signup":"login";
- $("welcomePage").hidden=true;
- $("pixelPassApp").setAttribute("aria-hidden","false");
- window.scrollTo(0,0);
- openAuthFromHeader(mode).catch(error=>{
-  console.error("PixelPass welcome authentication failed:",error);
-  $("welcomePage").hidden=false;
-  $("pixelPassApp").setAttribute("aria-hidden","true");
-  alert("PixelPass couldn't open the account form. Please try again.");
- });
+ event.stopPropagation();
+ openWelcomeAuth(button.id==="welcomeSignupBtn"?"signup":"login");
 },true);
+
 let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),poseLandmarker=null,poseLandmarkerPromise=null,visionTasksModulePromise=null,visionFilesetPromise=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,autoCheckInFlight=false,autoPoseHistory=[],selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
 const colors=[["White","#FFFFFF"],["Blue","#B8D8F0"],["Grey","#D9DDE3"],["Red","#FF0000"],["Cream","#F2E8D5"]];
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active");window.scrollTo(0,0)}function enableActionReordering(){const wrap=$("actionsWrap");if(!wrap)return;let active=null,startY=0,moved=false;wrap.querySelectorAll(".action").forEach(card=>{const handle=card.querySelector(".drag-handle");if(!handle)return;handle.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;active=card;startY=e.clientY;moved=false;card.classList.add("dragging");handle.setPointerCapture?.(e.pointerId);e.preventDefault()});handle.addEventListener("pointermove",e=>{if(active!==card)return;if(Math.abs(e.clientY-startY)>5)moved=true;if(!moved)return;const siblings=[...wrap.querySelectorAll(".action")].filter(x=>x!==card);const target=siblings.find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2});if(target)wrap.insertBefore(card,target);else wrap.appendChild(card)});const finish=()=>{if(active!==card)return;card.classList.remove("dragging");if(moved){card.dataset.justDragged="true";setTimeout(()=>delete card.dataset.justDragged,350)}active=null};handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish)});wrap.addEventListener("click",e=>{const card=e.target.closest(".action");if(card?.dataset.justDragged==="true"){e.preventDefault();e.stopImmediatePropagation()}},true)}
@@ -820,7 +844,7 @@ async function openAuthFromHeader(mode){
  updateAuthMode(mode);
  $("authIntro").textContent=mode==="signup"?"New to PixelPass? Create your account here.":"Welcome back. Sign in to your existing PixelPass account.";
  setAuthMessage("");
- if(!$("authDialog").open)$("authDialog").showModal();
+ if(!showPixelPassAuthDialog())throw new Error("The account dialog is unavailable in this browser.");
  try{
   await ensurePixelPassAuthReady();
   const {data:{session},error}=await getPixelPassSession();

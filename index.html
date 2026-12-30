@@ -127,6 +127,41 @@
  .welcome-footer{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;text-align:center!important;gap:8px!important;padding-bottom:8px}
  .welcome-legal{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:8px!important}
 }
+
+/* PixelPass refreshed authentication experience */
+.auth-dialog{width:min(94vw,460px);max-height:min(92dvh,760px);border-radius:26px;background:#fff;box-shadow:0 30px 100px #10182755}
+.auth-panel{padding:clamp(20px,5vw,30px);background:linear-gradient(180deg,#f7f9fe 0%,#fff 35%);position:relative}
+.auth-brand{display:flex;align-items:center;gap:11px;margin-bottom:27px;padding-bottom:17px;border-bottom:1px solid #e8edf6}
+.auth-brand-mark{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#263d75,#4969aa);color:#fff;font-size:23px;font-weight:900;box-shadow:0 7px 18px #263d7530}
+.auth-brand strong{display:block;letter-spacing:2px;font-size:13px;color:#20345f}
+.auth-brand small{display:block;color:#8792a8;font-size:8px;letter-spacing:1.25px;margin-top:3px;font-weight:800}
+.auth-secure{margin-left:auto;color:#6b7892;font-size:9px;letter-spacing:.6px;font-weight:800}
+.auth-top{align-items:center;margin-bottom:20px}
+.auth-top h2{font-size:clamp(23px,6vw,27px);letter-spacing:-.8px;color:#1e315a;margin-bottom:8px}
+.auth-top p{max-width:330px;font-size:13px;color:#74809a}
+.auth-close{background:#e9eef8;width:40px;height:40px;font-size:24px;transition:background .2s}
+.auth-close:hover{background:#dce5f5}
+.auth-switch{padding:5px;background:#edf1f8;border-radius:14px;gap:5px;margin:0 0 18px}
+.auth-switch button{border:0;border-radius:10px;background:transparent;padding:12px;color:#6c7890;font-size:13px;transition:all .18s}
+.auth-switch button.active{background:#fff;color:#263d75;box-shadow:0 2px 9px #1d2d5214}
+.auth-label{font-size:12px;color:#34466c;margin:14px 0 6px}
+.auth-panel .field{border:1px solid #dfe5ef;border-radius:13px;background:#fff;min-height:53px;padding:14px 15px;margin:0;transition:border-color .18s,box-shadow .18s}
+.auth-panel .field:focus{outline:none;border-color:#5473b0;box-shadow:0 0 0 4px #5473b01a}
+.auth-panel .field::placeholder{color:#a4adbd}
+#authNameWrap{margin-bottom:2px}
+.auth-forgot{font-size:12px;padding:12px 0;color:#36578f}
+.auth-panel .btn{border-radius:13px;min-height:55px;margin-top:17px;background:linear-gradient(135deg,#263d75,#3e5c99);box-shadow:0 8px 18px #263d7528;transition:transform .15s,box-shadow .15s}
+.auth-panel .btn:not(:disabled):active{transform:translateY(1px);box-shadow:0 3px 10px #263d7522}
+.auth-panel .btn:disabled{box-shadow:none}
+.auth-panel .btn.alt{background:#fff;color:#314a7e;box-shadow:none}
+#authCancel{display:block;margin:10px auto 0;color:#8490a5;font-size:12px}
+.auth-message{border:1px solid #dfe7f5;font-size:12px;line-height:1.55}
+.auth-message.error{border-color:#f3d5d5}
+.auth-location-row{align-items:stretch}
+.auth-location-row .field{min-height:86px}
+.auth-location-row button{white-space:normal;max-width:125px}
+@media(max-width:380px){.auth-panel{padding:19px}.auth-brand{margin-bottom:22px}.auth-secure{font-size:8px}.auth-location-row{flex-direction:column}.auth-location-row button{max-width:none;width:100%}}
+
 </style></head><body><section id="welcomePage" class="welcome-page" aria-labelledby="welcomeTitle"><div class="welcome-shell"><header class="welcome-header"><div class="welcome-logo">P</div><span>PIXELPASS</span><span class="welcome-tag">PHOTO STUDIO</span></header><div class="welcome-main"><div class="welcome-copy"><div class="welcome-eyebrow">WELCOME TO PIXELPASS</div><h1 id="welcomeTitle">Your perfect passport photo starts here.</h1><p>Capture, prepare and print passport photos with a simple guided experience. Get started from your phone or computer.</p><button type="button" class="welcome-cta" id="welcomeStartBtn" onclick="document.getElementById('welcomePage').hidden=true;document.getElementById('pixelPassApp').setAttribute('aria-hidden','false');window.scrollTo(0,0)">Get started <span aria-hidden="true">→</span></button><div class="welcome-note">A simpler way to get photo-ready.</div></div><div class="welcome-visual" aria-hidden="true"><div class="welcome-photo-card"><div class="welcome-photo-top"><span></span><span></span><span></span></div><div class="welcome-portrait"><div class="welcome-head"></div><div class="welcome-shoulders"></div></div><div class="welcome-photo-caption">PASSPORT PHOTO</div></div><div class="welcome-sparkle">✦</div><div class="welcome-dot"></div></div></div><footer class="welcome-footer"><span>Simple photos. Confident applications.</span><div class="welcome-legal"><button type="button" id="welcomeTermsBtn">Terms &amp; Conditions</button><button type="button" id="welcomePrivacyBtn">Privacy Policy</button><button type="button" id="welcomeRefundBtn">Refund Policy</button></div></footer></div></section><main class="app" id="pixelPassApp" aria-hidden="true"><header class="top"><div class="mark">P</div><div class="brand">PIXELPASS</div><div class="tag">PHOTO STUDIO</div><div class="top-auth" id="guestAuthActions"><button type="button" id="headerLogin">Log in</button><button type="button" class="primary" id="headerSignup">Sign up</button></div><div class="top-auth" id="signedInActions" hidden><button type="button" id="adminDashboardButton" hidden>Super Admin</button><button type="button" class="primary" id="accountButton">My account</button></div></header>
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">YOUR PHOTO, READY ANYWHERE</div><h1>A perfect passport photo, made simple.</h1><p>Choose a photo, set up your photo and prepare it for review.</p><div class="art"><div class="mock"><div class="face"></div><div class="bodyshape"></div></div><div class="spark">✦</div></div></div><h2>What would you like to do?</h2><div class="actions-wrap" id="actionsWrap">
 <button class="action" id="cameraBtn"><span class="ico">📷</span><span class="copy"><strong>Take a passport photo</strong><small>Use your camera to take a new photo</small></span><span class="drag-handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</span><span class="arrow">›</span></button>
@@ -137,6 +172,7 @@
 <section id="preview" class="screen"><div class="headrow"><button class="back" data-back="details">‹</button><strong>Photo preview</strong></div><h2>Review your photo</h2><p class="desc">Check your selected photo and details before saving.</p><div class="canvas" id="finalCanvas"><img id="finalImg" alt="Final photo preview"></div><div class="summary"><div class="label">PHOTO TYPE</div><div class="value" id="sumType">Passport photo</div><div class="rule"></div><div class="label">BACKGROUND</div><div class="value" id="sumBg">White</div><div class="rule"></div><div class="label">NAME</div><div class="value" id="sumName">—</div></div><button class="btn" id="saveBtn">Download photo</button><button class="btn alt" id="readyPrintBtn">Ready to Print</button><button class="btn alt" data-back="editor">Edit again</button><p class="note">Your edited preview is downloaded with the selected background. Check your destination authority’s photo rules before submitting.</p></section>
 <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
  <div class="auth-panel">
+  <div class="auth-brand"><div class="auth-brand-mark">P</div><div><strong>PIXELPASS</strong><small>YOUR PHOTO. PRINT-READY.</small></div><span class="auth-secure">● SECURE ACCESS</span></div>
   <div class="auth-top"><div><h2 id="authTitle">Your PixelPass account</h2><p id="authIntro">Create an account or sign in to continue. You can close this window at any time.</p></div><button class="auth-close" id="authClose" type="button" aria-label="Close">×</button></div>
   <div class="auth-switch" id="authSwitch"><button type="button" id="signupMode" class="active">Create account</button><button type="button" id="loginMode">Sign in</button></div>
   <form id="authForm">

@@ -1945,8 +1945,18 @@ $("authForm").addEventListener("submit",async event=>{
    user=data.user;
   }
   signedInUser=user;
-   reportPixelPassDiagnostic(authMode==="signup"?"signup_success":"auth_success",authMode==="signup"?"A customer created a PixelPass account successfully":"A customer signed in successfully","Authentication completed.","info");
-   await completeAccountAction(user);
+   const completedAuthMode=authMode;
+   reportPixelPassDiagnostic(completedAuthMode==="signup"?"signup_success":"auth_success",completedAuthMode==="signup"?"A customer created a PixelPass account successfully":"A customer signed in successfully","Authentication completed.","info");
+   // Existing-account sign-in must never run the new-photo save workflow.
+   // That workflow can show a stale "photo still processing" alert and delay
+   // a normal login. Only run it for registration or an explicitly gated action.
+   if(completedAuthMode==="signup"||pendingAccountAction){
+    await completeAccountAction(user);
+   }else{
+    updateHeaderAuth(user);
+    closeAccountGate();
+    await openAccountDashboard("overview");
+   }
  }catch(error){
   const failedType=signedInUser?"account_action_failure":(authMode==="signup"?"signup_failure":"auth_failure");
   const failedSummary=signedInUser?"A signed-in customer could not complete the requested account action":(authMode==="signup"?"A customer could not create a PixelPass account":"A customer sign-in attempt failed");

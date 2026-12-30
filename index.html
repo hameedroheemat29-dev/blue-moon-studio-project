@@ -1161,11 +1161,12 @@ function renderAccountTab(tab){
      const win=window.open("","_blank");if(!win){alert("Allow pop-ups to print the batch.");return}win.document.open();win.document.write(html);win.document.close();
     });
     controls.appendChild(printBatch);
-    if(batch.status!=="completed")controls.appendChild(accountButton("Mark batch completed",async()=>{
-     const {error}=await pixelpassSupabase.from("pixelpass_print_batches").update({status:"completed",completed_at:new Date().toISOString()}).eq("id",batch.id);
+    if(batch.status==="ready"&&Number(batch.photo_count)===32)controls.appendChild(accountButton("Mark batch completed",async()=>{
+     const {error}=await pixelpassSupabase.from("pixelpass_print_batches").update({status:"completed",completed_at:new Date().toISOString()}).eq("id",batch.id).eq("status","ready").eq("photo_count",32);
      if(error){alert("Could not complete batch: "+error.message);return}
-     batch.status="completed";heading.children[1].textContent=batch.photo_count+"/32 photos · completed";alert("Batch B"+batch.batch_number+" marked completed.");
+     batch.status="completed";heading.children[1].textContent="32/32 photos · completed";alert("Batch B"+batch.batch_number+" marked completed.");
     }));
+    else if(batch.status!=="completed")controls.appendChild(accountElement("p","account-muted","This batch is still filling. PixelPass will add the next paid copies here before opening another batch."));
     content.appendChild(controls);section.appendChild(content);batchList.appendChild(section);
    }
   })();

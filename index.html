@@ -1137,7 +1137,7 @@ function renderAccountTab(tab){
     const summary=accountElement("summary","admin-order-summary");
     const heading=accountElement("div","admin-order-heading");
     heading.appendChild(accountElement("strong","","Batch B"+batch.batch_number));
-    heading.appendChild(accountElement("span","account-muted",batch.photo_count+"/32 photos · "+batch.status+" · "+(batch.scheduling_method||"FCFS")));
+    const batchStatusLabel=batch.status==="ready"?"ready to print":batch.status;\n    heading.appendChild(accountElement("span","account-muted",batch.photo_count+"/32 photos · "+batchStatusLabel+" · "+(batch.scheduling_method||"FCFS")));
     summary.appendChild(heading);section.appendChild(summary);
     const content=accountElement("div","admin-order-body");
     const {data:rows,error:rowsError}=await pixelpassSupabase.from("pixelpass_print_batch_items").select("id,slot_number,copy_number,order_id,photo_session_id,orders(order_number,customer_name,customer_phone),photo_sessions(image_path,user_id)").eq("batch_id",batch.id).order("slot_number");

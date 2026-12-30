@@ -279,40 +279,53 @@
 function showPixelPassAuthDialog(){
  const dialog=$("authDialog");
  if(!dialog)return false;
+ // Normalize any previous non-modal open state before opening the real modal.
  try{
+  if(dialog.open&&typeof dialog.matches==="function"&&!dialog.matches(":modal"))dialog.close();
   if(typeof dialog.showModal==="function"&&!dialog.open)dialog.showModal();
-  else dialog.setAttribute("open","");
+  else if(!dialog.open)dialog.setAttribute("open","");
  }catch(error){
-  console.warn("Native account dialog unavailable; using open fallback:",error);
+  console.warn("Using the accessible account-dialog fallback:",error);
   dialog.setAttribute("open","");
+  Object.assign(dialog.style,{display:"grid",position:"fixed",inset:"0",margin:"auto",zIndex:"2001"});
  }
- return dialog.open||dialog.hasAttribute("open");
+ const opened=dialog.open||dialog.hasAttribute("open");
+ if(opened){
+  dialog.setAttribute("aria-modal","true");
+  dialog.style.zIndex="2001";
+ }
+ return opened;
 }
 function openWelcomeAuth(mode){
  const welcome=$("welcomePage"),app=$("pixelPassApp");
- if(welcome)welcome.hidden=true;
  if(app)app.setAttribute("aria-hidden","false");
- window.scrollTo(0,0);
  try{
+  const opened=showPixelPassAuthDialog();
+  if(!opened)throw new Error("The account form could not be displayed.");
+  if(welcome)welcome.hidden=true;
+  window.scrollTo(0,0);
+  // Populate the selected sign-in/create-account mode after the dialog is visible.
+  updateAuthMode(mode);
   const result=openAuthFromHeader(mode);
   Promise.resolve(result).catch(error=>{
    console.error("PixelPass account form failed:",error);
+   if(welcome)welcome.hidden=true;
    showPixelPassAuthDialog();
-   setAuthMessage("The account form could not finish loading. Please try again.",true);
+   setAuthMessage("The account form is open, but the account service did not finish loading. You can still enter your details and retry.",true);
   });
  }catch(error){
   console.error("PixelPass account form could not open:",error);
+  if(welcome)welcome.hidden=true;
   showPixelPassAuthDialog();
   setAuthMessage("The account form could not open. Please try again.",true);
  }
 }
-document.addEventListener("click",event=>{
- const target=event.target;
- const button=target&&target.closest?target.closest("#welcomeSignupBtn, #welcomeLoginBtn"):null;
- if(!button)return;
- event.preventDefault();
- event.stopPropagation();
- openWelcomeAuth(button.id==="welcomeSignupBtn"?"signup":"login");
+const welcomeSignupButton=$("welcomeSignupBtn"),welcomeLoginButton=$("welcomeLoginBtn");
+if(welcomeSignupButton)welcomeSignupButton.addEventListener("click",event=>{
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openWelcomeAuth("signup");
+},true);
+if(welcomeLoginButton)welcomeLoginButton.addEventListener("click",event=>{
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openWelcomeAuth("login");
 },true);
 
 let photoUrl=null,photoBlob=null,bg={name:"Red",color:"#FF0000"},type="Passport photo",cameraStream=null,cameraFacing="user",capturedCanvas=null,cutoutCanvas=null,cutoutPreviewUrl=null,cutoutReady=false,processingToken=0,photoProcessingQueue=Promise.resolve(),poseLandmarker=null,poseLandmarkerPromise=null,visionTasksModulePromise=null,visionFilesetPromise=null,autoCheckTimer=null,autoStableSince=0,autoCaptureTimer=null,autoBusy=false,autoCheckInFlight=false,autoPoseHistory=[],selfieImageSegmenter=null,selfieImageSegmenterPromise=null;
